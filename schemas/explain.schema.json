@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jimmyjames177414/assumptionledger/schemas/explain.schema.json",
+  "title": "Explain payload",
+  "description": "The replan payload: what was assumed, what is actually true, and what is still unknown. Intended as input to whatever produced the trace.",
+  "type": "object",
+  "required": [
+    "schema",
+    "generated_at",
+    "verdict",
+    "next_action",
+    "summary",
+    "contradicted",
+    "unverifiable",
+    "still_true",
+    "counts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "assumptionledger.explain/v0.1" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "source": { "type": ["string", "null"] },
+    "verdict": { "enum": ["blocked", "clear"] },
+    "next_action": {
+      "enum": ["proceed", "replan", "ask_human"],
+      "description": "The commodity part. The structured body below is the point."
+    },
+    "summary": { "type": "string" },
+    "contradicted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "you_assumed", "actually", "evidence", "origin", "replan_hint"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "enum": ["critical", "warn", "info"] },
+          "you_assumed": { "type": "string" },
+          "actually": { "type": "string" },
+          "evidence": { "type": "object" },
+          "origin": { "type": "object" },
+          "replan_hint": { "type": "string" }
+        }
+      }
+    },
+    "unverifiable": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "you_assumed", "why_unknown", "origin", "replan_hint"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "enum": ["critical", "warn", "info"] },
+          "you_assumed": { "type": "string" },
+          "why_unknown": { "type": "string" },
+          "origin": { "type": "object" },
+          "replan_hint": { "type": "string" }
+        }
+      }
+    },
+    "still_true": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "claim", "evidence"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "enum": ["critical", "warn", "info"] },
+          "claim": { "type": "string" },
+          "evidence": { "type": "object" }
+        }
+      }
+    },
+    "counts": { "type": "object", "additionalProperties": { "type": "integer" } }
+  }
+}

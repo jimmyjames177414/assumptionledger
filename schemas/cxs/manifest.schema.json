@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jimmyjames177414/assumptionledger/schemas/cxs/manifest.schema.json",
+  "title": "CXS v0.1 RunManifest",
+  "description": "Vendored from the Context Experiment Interchange Spec v0.1. Not imported from a sibling project - the interop claim is about files, not packages.",
+  "type": "object",
+  "required": [
+    "cxs_version",
+    "experiment_id",
+    "tool",
+    "created_at",
+    "models",
+    "interventions",
+    "dataset",
+    "scorer",
+    "repeats",
+    "determinism",
+    "environment"
+  ],
+  "properties": {
+    "cxs_version": { "const": "0.1" },
+    "experiment_id": { "type": "string", "minLength": 1 },
+    "tool": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "models": { "type": "array" },
+    "interventions": { "type": "array" },
+    "dataset": {
+      "type": "object",
+      "required": ["name", "n_items"],
+      "properties": {
+        "name": { "type": "string" },
+        "sha256": { "type": "string" },
+        "n_items": { "type": "integer", "minimum": 0 },
+        "source": { "type": "string" }
+      }
+    },
+    "scorer": { "type": "string" },
+    "repeats": { "type": "integer", "minimum": 1 },
+    "seed": { "type": ["integer", "null"] },
+    "determinism": {
+      "enum": ["deterministic", "stochastic"],
+      "description": "A tool MUST NOT claim 'deterministic' without having observed identical outputs across repeats."
+    },
+    "cache": { "type": "object" },
+    "totals": { "type": "object" },
+    "environment": {
+      "type": "object",
+      "required": ["python", "platform"],
+      "properties": {
+        "python": { "type": "string" },
+        "platform": { "type": "string" }
+      }
+    },
+    "notes": { "type": "string" }
+  }
+}

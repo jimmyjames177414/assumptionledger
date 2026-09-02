@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jimmyjames177414/assumptionledger/schemas/cxs/outcome.schema.json",
+  "title": "CXS v0.1 Outcome",
+  "description": "The scored result of a trial. Vendored from the Context Experiment Interchange Spec v0.1, with one documented widening: score and passed may be null, because a verifier that could not run is not a zero. See docs/cxs-interop.md.",
+  "type": "object",
+  "required": ["trial_id", "scorer", "score", "passed"],
+  "properties": {
+    "trial_id": { "type": "string", "minLength": 1 },
+    "scorer": { "type": "string", "minLength": 1 },
+    "score": {
+      "type": ["number", "null"],
+      "description": "null means unverifiable: the check could not run, which is not the same as scoring zero."
+    },
+    "passed": { "type": ["boolean", "null"] },
+    "detail": { "type": "object" }
+  }
+}

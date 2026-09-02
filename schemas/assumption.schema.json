@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jimmyjames177414/assumptionledger/schemas/assumption.schema.json",
+  "title": "Assumption",
+  "description": "One machine-checkable belief an agent is relying on.",
+  "type": "object",
+  "required": ["id", "claim", "origin", "severity", "state"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Content-addressed: sha256(claim|rule), truncated. Stable across runs so ledgers can be diffed.",
+      "pattern": "^a[0-9a-f]{12}$"
+    },
+    "claim": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A short declarative sentence in the present tense."
+    },
+    "origin": {
+      "type": "object",
+      "required": ["extractor"],
+      "additionalProperties": false,
+      "description": "Provenance. Never optional: who said this matters more than what it says.",
+      "properties": {
+        "extractor": { "enum": ["rules", "llm", "human", "unknown"] },
+        "rule": { "type": ["string", "null"] },
+        "step": { "type": ["integer", "null"] },
+        "model": { "type": ["string", "null"] },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "note": { "type": ["string", "null"] }
+      }
+    },
+    "severity": { "enum": ["critical", "warn", "info"] },
+    "state": {
+      "enum": [
+        "inferred",
+        "unverified",
+        "verified",
+        "contradicted",
+        "expired",
+        "superseded",
+        "unverifiable"
+      ],
+      "description": "verified/contradicted/unverifiable are LTL3's true/false/inconclusive renamed."
+    },
+    "verification": {
+      "type": ["object", "null"],
+      "required": ["type"],
+      "description": "How to check the claim. Null means the claim was named but cannot be checked, which resolves to 'unverifiable'.",
+      "properties": { "type": { "type": "string" } }
+    },
+    "observed": {
+      "type": ["object", "null"],
+      "required": ["verdict", "actual", "at"],
+      "properties": {
+        "verdict": { "enum": ["verified", "contradicted", "unverifiable"] },
+        "actual": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" },
+        "verifier": { "type": ["string", "null"] },
+        "duration_ms": { "type": ["integer", "null"] },
+        "detail": { "type": "object" }
+      }
+    },
+    "expires_at": { "type": ["string", "null"], "format": "date-time" },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["at", "from", "to", "reason"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  }
+}
