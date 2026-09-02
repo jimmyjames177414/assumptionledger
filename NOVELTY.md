@@ -137,7 +137,7 @@ specifically. Pretending otherwise would be disproved by anyone who has read the
 
 The project survives because one idea inside it has no prior art: **making the agent's own implicit
 assumptions explicit and executable.** Extraction, not enforcement, is the product. v0.1 must lead
-with `assumptions extract`, treat verification as commodity plumbing it happens to include, and be
+with `assumptionledger extract`, treat verification as commodity plumbing it happens to include, and be
 loud that the enforcement layer is a thin wrapper over things that already exist.
 
 **Honest sizing:** thinner than the other three in this batch, with a one-week-old competitor on
