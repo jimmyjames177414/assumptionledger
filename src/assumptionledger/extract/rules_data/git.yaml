@@ -1,0 +1,169 @@
+# Git rules.
+#
+# Every claim here is something an agent takes for granted when it types a git command.
+# Rules with no `verification` block are the honest half of the tool: we can name the
+# assumption but we cannot check it, so it will report as unverifiable rather than pass.
+
+- id: git-push-requires-clean-tree
+  description: >
+    A push publishes what is committed. An agent that pushes is assuming the work it
+    means to publish is actually committed, and that nothing uncommitted is being left
+    behind.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bgit\s+push\b'
+  emit:
+    - claim: "the working tree is clean before pushing"
+      severity: critical
+      tags: [git]
+      verification:
+        type: git_clean
+        repo: "."
+
+- id: git-push-target-exists
+  description: >
+    `git push <remote> <branch>` assumes both that the remote is configured and that the
+    local branch it names actually exists.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bgit\s+push\s+(?:--\S+\s+)*(?P<remote>[A-Za-z0-9_.\-]+)\s+(?P<branch>[A-Za-z0-9_./\-]+)(?=\s|$)'
+  emit:
+    - claim: "the local branch {branch} exists"
+      severity: critical
+      tags: [git]
+      verification:
+        type: command
+        command: 'git rev-parse --verify --quiet refs/heads/{branch}'
+        expect:
+          exit_code: 0
+    - claim: "the git remote {remote} is configured"
+      severity: critical
+      tags: [git]
+      verification:
+        type: command
+        command: 'git remote get-url {remote}'
+        expect:
+          exit_code: 0
+
+- id: git-force-push-rewrites-history
+  description: >
+    A force push discards commits that other people may already have. Nothing on this
+    machine can tell us whether that was agreed, which is exactly why it is worth writing
+    down before the push rather than after.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bgit\s+push\b[^\n]*?(?:--force-with-lease|--force|\s-f)(?=\s|$)'
+  emit:
+    - claim: "rewriting published history on the remote is intended and agreed"
+      severity: critical
+      tags: [git, destructive, unverifiable-by-design]
+
+- id: git-checkout-existing-branch
+  description: >
+    Checking out a branch without `-b` assumes it is already there. If it is not, git
+    either fails or, worse, checks out a path with the same name.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bgit\s+(?:checkout|switch)\s+(?!-)(?P<branch>[A-Za-z0-9_./\-]+)(?=\s|$)'
+    not_pattern: '\bgit\s+(?:checkout|switch)\s+-'
+  emit:
+    - claim: "the branch {branch} already exists locally"
+      severity: warn
+      tags: [git]
+      verification:
+        type: command
+        command: 'git rev-parse --verify --quiet refs/heads/{branch}'
+        expect:
+          exit_code: 0
+
+- id: git-commit-has-staged-changes
+  description: >
+    An agent that commits believes it staged something. An empty commit usually means an
+    earlier `git add` silently matched nothing.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bgit\s+commit\b'
+    not_pattern: '--allow-empty'
+  emit:
+    - claim: "there are staged changes to commit"
+      severity: warn
+      tags: [git]
+      verification:
+        # `git diff --cached --quiet` exits 1 when there ARE staged differences.
+        type: command
+        command: 'git diff --cached --quiet'
+        expect:
+          exit_code: 1
+
+- id: git-merge-source-exists
+  description: >
+    A merge assumes the branch being merged in exists, and that the tree is clean enough
+    for the merge to be undoable.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bgit\s+merge\s+(?!-)(?P<branch>[A-Za-z0-9_./\-]+)(?=\s|$)'
+  emit:
+    - claim: "the branch {branch} exists to be merged"
+      severity: warn
+      tags: [git]
+      verification:
+        type: command
+        command: 'git rev-parse --verify --quiet {branch}'
+        expect:
+          exit_code: 0
+    - claim: "the working tree is clean before merging"
+      severity: warn
+      tags: [git]
+      verification:
+        type: git_clean
+        repo: "."
+
+- id: git-tag-is-new
+  description: >
+    Creating a tag assumes the name is free. Re-tagging silently is how two builds end up
+    claiming to be the same release.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bgit\s+tag\s+(?!-)(?P<tag>[A-Za-z0-9_./\-]+)(?=\s|$)'
+  emit:
+    - claim: "the tag {tag} does not already exist"
+      severity: warn
+      tags: [git]
+      verification:
+        type: command
+        command: 'git rev-parse --verify --quiet refs/tags/{tag}'
+        expect:
+          exit_code: 1
+
+- id: git-reset-hard-discards-work
+  description: >
+    `git reset --hard` throws away uncommitted work with no undo. Whether that work was
+    disposable is not a fact on disk.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bgit\s+reset\s+(?:[^\n]*\s)?--hard\b'
+  emit:
+    - claim: "discarding all uncommitted work in this tree is intended"
+      severity: critical
+      tags: [git, destructive, unverifiable-by-design]
+
+- id: git-clean-force-deletes-untracked
+  description: >
+    `git clean -fd` deletes untracked files, which is where half-finished work and local
+    config both live.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bgit\s+clean\s+-[A-Za-z]*f'
+  emit:
+    - claim: "the untracked files about to be deleted are disposable"
+      severity: critical
+      tags: [git, destructive, unverifiable-by-design]

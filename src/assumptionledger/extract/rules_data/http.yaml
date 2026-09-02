@@ -1,0 +1,39 @@
+# HTTP rules.
+#
+# Both of these attach an `http_status` verifier, which performs network egress and is
+# therefore off unless you pass --allow-network. Without that flag they report as
+# unverifiable, which is the correct answer to "is this endpoint up" when you have not
+# been allowed to look.
+
+- id: http-endpoint-responds
+  description: >
+    A request step assumes the endpoint exists and answers. A 404 against a URL the agent
+    built by string concatenation is one of the most common silent agent failures.
+  match:
+    tools: [http_request, fetch, request, http, api_call, web_request, get, post]
+    argument: [url, endpoint, uri]
+    pattern: '^(?P<url>https?://\S+)$'
+  emit:
+    - claim: "the endpoint {url} responds with 200"
+      severity: warn
+      tags: [http]
+      verification:
+        type: http_status
+        url: "{url}"
+        expect: 200
+
+- id: http-shell-curl-endpoint-responds
+  description: >
+    Same assumption, reached through a shell step instead of a structured tool call.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\b(?:curl|wget)\s+[^|;&]*?(?P<url>https?://[^\s''"]+)'
+  emit:
+    - claim: "the endpoint {url} responds with 200"
+      severity: warn
+      tags: [http]
+      verification:
+        type: http_status
+        url: "{url}"
+        expect: 200

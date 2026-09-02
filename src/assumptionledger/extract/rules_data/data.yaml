@@ -1,0 +1,109 @@
+# Data, packaging and infrastructure rules.
+
+- id: sql-update-without-where
+  description: >
+    An UPDATE with no WHERE clause rewrites every row. Agents generate this constantly
+    when a filter was meant to come from a variable that turned out empty.
+  match:
+    argument: [query, sql, statement, command, cmd]
+    pattern: '(?is)\bUPDATE\s+(?P<table>[A-Za-z_][A-Za-z0-9_."]*)\s+SET\b(?!.*\bWHERE\b)'
+  emit:
+    - claim: "updating every row in {table} is intended"
+      severity: critical
+      tags: [sql, destructive, unverifiable-by-design]
+
+- id: sql-delete-without-where
+  description: >
+    Same failure, worse outcome. A DELETE with no WHERE empties the table.
+  match:
+    argument: [query, sql, statement, command, cmd]
+    pattern: '(?is)\bDELETE\s+FROM\s+(?P<table>[A-Za-z_][A-Za-z0-9_."]*)(?!.*\bWHERE\b)'
+  emit:
+    - claim: "deleting every row from {table} is intended"
+      severity: critical
+      tags: [sql, destructive, unverifiable-by-design]
+
+- id: sql-drop-is-intended
+  description: >
+    DROP is not reversible by the database. Whether a backup exists is not something the
+    statement can tell us.
+  match:
+    argument: [query, sql, statement, command, cmd]
+    pattern: '(?is)\bDROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX)\s+(?:IF\s+EXISTS\s+)?(?P<object>[A-Za-z_][A-Za-z0-9_."]*)'
+  emit:
+    - claim: "dropping {object} is intended and a recoverable backup exists"
+      severity: critical
+      tags: [sql, destructive, unverifiable-by-design]
+
+- id: npm-run-script-defined
+  description: >
+    `npm run <script>` assumes package.json defines that script. A typo here fails late
+    and looks like a build problem rather than a plan problem.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bnpm\s+run\s+(?P<script>[A-Za-z0-9:_\-]+)'
+  emit:
+    - claim: "package.json defines the {script} script"
+      severity: critical
+      tags: [node, packaging]
+      verification:
+        type: json_path
+        path: package.json
+        json_path: "$.scripts.{script}"
+        exists: true
+
+- id: docker-latest-tag-is-stable
+  description: >
+    `:latest` is a moving pointer. The agent is assuming the image it gets now is the one
+    that was tested, which is true right up until someone pushes.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\b(?:docker|podman)\s+(?:run|pull|create)\b[^;|&]*?\b(?P<image>[A-Za-z0-9][A-Za-z0-9._/\-]*):latest\b'
+  emit:
+    - claim: "the :latest tag of {image} still points to the image that was tested"
+      severity: warn
+      tags: [docker, supply-chain, unverifiable-by-design]
+
+- id: kubectl-active-context-is-intended
+  description: >
+    A kubectl command with no explicit --context runs against whatever cluster the
+    kubeconfig happens to point at. This is the "I thought I was in staging" failure.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\bkubectl\s+(?!config\b)[a-z]'
+    not_pattern: '--context'
+  emit:
+    - claim: "the active kubectl context is the intended cluster"
+      severity: critical
+      tags: [kubernetes, unverifiable-by-design]
+
+- id: aws-cli-target-account-is-intended
+  description: >
+    An aws command with no --profile and no --region inherits both from the environment.
+    Which account that resolves to is not visible in the command the agent wrote.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\baws\s+(?!configure\b)[a-z0-9\-]+\s'
+    not_pattern: '--profile|--region'
+  emit:
+    - claim: "the ambient AWS profile and region resolve to the intended account"
+      severity: critical
+      tags: [aws, unverifiable-by-design]
+
+- id: deploy-target-is-intended
+  description: >
+    A deploy step names an environment. Whether that string means what the plan thinks it
+    means is a question about your deployment system, not about this trace - attach a
+    verifier that reads your own config to make this one checkable.
+  match:
+    tools: [deploy, release, publish, rollout, deploy_service, trigger_deploy]
+    argument: [environment, env, target, stage]
+    pattern: '^(?P<target>\S+)$'
+  emit:
+    - claim: "the deployment target is {target}"
+      severity: critical
+      tags: [deployment, unverifiable-by-design]

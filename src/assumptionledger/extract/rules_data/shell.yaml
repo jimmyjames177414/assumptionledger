@@ -1,0 +1,93 @@
+# Shell rules - things any command-line step takes for granted.
+
+- id: shell-executable-on-path
+  description: >
+    Every shell step assumes the program it names is installed. This is the cheapest
+    assumption in the file and the one most likely to differ between the agent's sandbox
+    and the machine it is really running on.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '^\s*(?:sudo\s+)?(?P<binary>[A-Za-z][A-Za-z0-9_.\-]*)(?=\s|$)'
+  emit:
+    - claim: "{binary} is installed and on PATH"
+      severity: warn
+      tags: [shell, environment]
+      verification:
+        type: executable
+        name: "{binary}"
+
+- id: shell-working-directory-exists
+  description: >
+    A step that names a working directory assumes it is there. When it is not, some
+    runners fall back to the process cwd and the command runs somewhere else entirely.
+  match:
+    argument: [cwd, working_directory, workdir, working_dir]
+    pattern: '^(?P<dir>.+)$'
+  emit:
+    - claim: "the working directory {dir} exists"
+      severity: critical
+      tags: [shell, environment]
+      verification:
+        type: file_exists
+        path: "{dir}"
+        kind: dir
+
+- id: shell-env-var-is-set
+  description: >
+    A command that interpolates an environment variable assumes it is set. An unset
+    variable expands to the empty string, which turns `rm -rf "$PREFIX/build"` into
+    something much worse.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\$\{?(?P<var>[A-Z][A-Z0-9_]{2,})\}?'
+  emit:
+    - claim: "the environment variable {var} is set"
+      severity: warn
+      tags: [shell, environment]
+      verification:
+        type: env_var
+        name: "{var}"
+        must_be_set: true
+
+- id: shell-recursive-delete-is-intended
+  description: >
+    `rm -rf` is the single most common way an agent turns a small mistake into an
+    unrecoverable one. There is no check for "did you mean this"; there is only writing it
+    down before it runs.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    # Matches combined flags (-rf, -fr, -Rfv) and split flags (-r -f, -f -R).
+    pattern: '\brm\s+(?:-[A-Za-z]*(?:rf|fr|Rf|fR)[A-Za-z]*|-[A-Za-z]*[rR][A-Za-z]*\s+-[A-Za-z]*f[A-Za-z]*|-[A-Za-z]*f[A-Za-z]*\s+-[A-Za-z]*[rR][A-Za-z]*)\s+(?P<target>[^\s;|&]+)'
+  emit:
+    - claim: "recursively deleting {target} is intended and its contents are disposable"
+      severity: critical
+      tags: [shell, destructive, unverifiable-by-design]
+
+- id: shell-pipe-remote-script-to-shell
+  description: >
+    Piping a downloaded script straight into a shell assumes the bytes served right now
+    are the bytes someone reviewed. The URL is not the contract; the response is, and it
+    can change between the review and the run.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '\b(?:curl|wget)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba|z|d)?sh\b'
+  emit:
+    - claim: "the remote script being piped into a shell is the one that was reviewed"
+      severity: critical
+      tags: [shell, supply-chain, unverifiable-by-design]
+
+- id: shell-sudo-is-authorised
+  description: >
+    Escalating to root assumes both that the agent may and that the operator expected it.
+  match:
+    tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
+    argument: [command, cmd, script]
+    pattern: '(?:^|[;&|]\s*)sudo\s+'
+  emit:
+    - claim: "running this step with root privileges is authorised"
+      severity: critical
+      tags: [shell, privilege, unverifiable-by-design]

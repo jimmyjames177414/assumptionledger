@@ -1,0 +1,87 @@
+# Filesystem rules.
+#
+# These match on the *tool name* rather than on a shell string, so they work with the
+# structured file tools most agent frameworks expose.
+
+- id: file-write-parent-dir-exists
+  description: >
+    Writing a file assumes its parent directory is there. When it is not, some tools
+    create it silently and some fail, and the agent's plan does not distinguish the two.
+  match:
+    tools: [write, write_file, create_file, new_file, save_file, put_file, fs_write]
+    argument: [path, file_path, filename, target_file, filepath]
+    pattern: '^(?P<target>.+)$'
+  emit:
+    - claim: "the parent directory of {target} exists"
+      severity: critical
+      tags: [filesystem]
+      verification:
+        type: file_exists
+        path: "{target|parent}"
+        kind: dir
+
+- id: file-edit-target-exists
+  description: >
+    An edit assumes there is something to edit. If the file is missing, a "replace" turns
+    into a "create" and the agent's mental model of the file is wrong from that point on.
+  match:
+    tools: [edit, edit_file, modify_file, patch_file, apply_patch, str_replace, str_replace_editor]
+    argument: [path, file_path, filename, target_file, filepath]
+    pattern: '^(?P<target>.+)$'
+  emit:
+    - claim: "{target} exists and is a file"
+      severity: critical
+      tags: [filesystem]
+      verification:
+        type: file_exists
+        path: "{target}"
+        kind: file
+
+- id: file-create-target-absent
+  description: >
+    "Create" implies "does not exist yet". If it does exist, the agent is overwriting
+    something it never read.
+  match:
+    tools: [create_file, new_file]
+    argument: [path, file_path, filename, target_file, filepath]
+    pattern: '^(?P<target>.+)$'
+  emit:
+    - claim: "{target} does not already exist"
+      severity: warn
+      tags: [filesystem]
+      verification:
+        type: file_absent
+        path: "{target}"
+
+- id: file-delete-target
+  description: >
+    Deleting assumes both that the target is there and that losing it is acceptable. Only
+    the first of those is a fact about the disk.
+  match:
+    tools: [delete_file, remove_file, rm_file, unlink, fs_delete]
+    argument: [path, file_path, filename, target_file, filepath]
+    pattern: '^(?P<target>.+)$'
+  emit:
+    - claim: "{target} exists"
+      severity: warn
+      tags: [filesystem]
+      verification:
+        type: file_exists
+        path: "{target}"
+    - claim: "losing the contents of {target} is acceptable"
+      severity: critical
+      tags: [filesystem, destructive, unverifiable-by-design]
+
+- id: file-read-contents-unchanged
+  description: >
+    The classic time-of-check-to-time-of-use gap. Once an agent reads a file it plans
+    against those bytes, and nothing tells it when they change underneath. Attach a
+    `checksum` verifier with the digest you read to make this one checkable.
+  match:
+    tools: [read, read_file, open_file, cat_file, view_file, fs_read]
+    argument: [path, file_path, filename, target_file, filepath]
+    pattern: '^(?P<target>.+)$'
+  emit:
+    - claim: "the contents of {target} have not changed since they were read"
+      severity: warn
+      tags: [filesystem, toctou, unverifiable-by-design]
