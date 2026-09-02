@@ -387,8 +387,12 @@ The whole suite runs with no API key and no network access. If it does not, that
 ---
 
 <div align="center">
-<img src="https://raw.githubusercontent.com/jimmyjames177414/assumptionledger/main/docs/avatar.png" width="80" alt="James Miller">
+<img src="https://raw.githubusercontent.com/jimmyjames177414/assumptionledger/main/docs/avatar.png" width="80" alt="jimmyjames177414">
 
-Built by [jimmyjames177414](https://github.com/jimmyjames177414)
+**[@jimmyjames177414](https://github.com/jimmyjames177414)**
 
+<sub>One of nine open-source tools for measuring what context and tools
+actually do to AI systems:<br>
+<a href="https://github.com/jimmyjames177414/stopless">stopless</a> · <a href="https://github.com/jimmyjames177414/stopbench">stopbench</a> · <a href="https://github.com/jimmyjames177414/mincontext">mincontext</a> · <a href="https://github.com/jimmyjames177414/validwhile">validwhile</a> · <a href="https://github.com/jimmyjames177414/errorbars">errorbars</a><br>
+<a href="https://github.com/jimmyjames177414/assumptionledger"><b>assumptionledger</b></a> · <a href="https://github.com/jimmyjames177414/toolsweep">toolsweep</a> · <a href="https://github.com/jimmyjames177414/knowwhen">knowwhen</a> · <a href="https://github.com/jimmyjames177414/inconclusive">inconclusive</a></sub>
 </div>
