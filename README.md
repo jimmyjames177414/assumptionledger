@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.jpg" alt="assumptionledger" width="100%">
+<img src="https://raw.githubusercontent.com/jimmyjames177414/assumptionledger/main/docs/banner.jpg" alt="jimmyjames177414" width="100%">
 
 # assumptionledger
 
@@ -39,16 +39,16 @@ uv venv && uv pip install -e ".[dev]"
 uv run python examples/wrong_branch/demo.py
 ```
 
-![assumptions check blocking on a contradicted assumption](docs/demo.png)
+<img src="https://raw.githubusercontent.com/jimmyjames177414/assumptionledger/main/docs/demo.png" alt="assumptionledger check blocking on a contradicted assumption" width="100%">
 
 <details open>
 <summary>The same output as text</summary>
 
 ```
-$ assumptions extract run.json --extractor rules -o assumptions.yaml
+$ assumptionledger extract run.json --extractor rules -o assumptions.yaml
 7 assumption(s) (4 critical) -> assumptions.yaml
 
-$ assumptions check assumptions.yaml
+$ assumptionledger check assumptions.yaml
 ASSUMPTIONS  (run.json)
 
   ✗ the working tree is clean before pushing
@@ -70,7 +70,7 @@ BLOCKED - 1 critical assumption contradicted
   ✗ the working tree is clean before pushing
       actually: 2 uncommitted change(s): README.md, scratch.txt
 
-Run `assumptions explain <ledger>` for the structured replan payload.
+Run `assumptionledger explain <ledger>` for the structured replan payload.
 $ echo $?
 1
 ```
@@ -84,7 +84,7 @@ the point: `?` is not `✓`.
 Opt in to the command verifiers and the same ledger finds a second problem:
 
 ```
-$ assumptions check assumptions.yaml --allow-commands
+$ assumptionledger check assumptions.yaml --allow-commands
 
   ✗ the git remote origin is configured
       contradicted - exit code 2, stderr "error: No such remote 'origin'"
@@ -103,7 +103,9 @@ pipx run assumptionledger --help
 pip install assumptionledger
 ```
 
-Python 3.10+. One runtime dependency (`PyYAML`).
+Python 3.10+. One runtime dependency (`PyYAML`). The command is `assumptionledger`, with
+`aledger` as a shorter alias - not `assumptions`, which belongs to an unrelated project on
+PyPI whose console script has the same name.
 
 ## The part that is actually new, and the part that is not
 
@@ -115,39 +117,59 @@ by anyone who has read a docs page:
   arbitrary command before a tool call, inspect live state and return
   `permissionDecision: "deny"`; exit code 2 blocks unconditionally. `git status --porcelain`
   → non-empty → deny is **four lines of bash**, today, with no library at all.
-- **[Kyverno](https://github.com/kyverno/kyverno)** (8k+ stars) has done live-state
-  admission control in production since 2019 - policies call `resource.Get()` at admission
-  time and reject.
+- **[Kyverno](https://github.com/kyverno/kyverno)** (8,098★) has done live-state admission
+  control in production since 2019 - policies call `resource.Get()` at admission time and
+  reject.
+- **goss** (5,959★, pushed 2026-09-02). Its `command` resource has `exec`, `exit-status`,
+  `stdout`, `stderr`, `timeout`, `skip` and retry, and it is one of 17 resource types.
+  **That is strictly more complete than our verification spec**, and it has been shipping
+  for years. If executable state predicates in YAML are what you want, goss is the mature
+  answer and this is not it.
+- **[UCIRS](https://www.npmjs.com/package/ucirs)** staked this exact ground first:
+  `.ucirs/assumptions.yaml`, states `active | aged | expired | unknown`, `expiresAt`,
+  `reviewAfter`, and it blocks commits on irreversible changes that lack an assumption. Its
+  own README says:
+  > *"UCIRS cannot determine if an assumption is correct, only that one exists."*
+
+  That sentence is the best third-party statement of why executable verification is worth
+  building - and it is also proof that someone got to the assumption-ledger idea before us.
 - **Open Policy Agent / Rego** and **Cedar** are mature declarative action gating.
-- **goss** has had executable state predicates in YAML for years.
-- **AgentSpec** and **Progent** are peer-reviewed agent action gating; Progent uses
-  SMT-checked monotonic confinement, which is a considerably higher bar than anything here.
+- **Microsoft's agent-governance-toolkit** (6,180★) governs agent behaviour at
+  organisation scale.
+- **AgentSpec** ([arXiv:2503.18666](https://arxiv.org/abs/2503.18666)) and **Progent** are
+  peer-reviewed agent action gating; Progent uses SMT-checked monotonic confinement, which
+  is a considerably higher bar than anything here.
 - **Design by contract** - Eiffel, `icontract`, `deal`, Dafny, SPARK - has had
   preconditions since the 1980s.
 - **`verified` / `contradicted` / `unverifiable`** is LTL3's `true` / `false` /
   `inconclusive` renamed (Bauer, Leucker and Schallhart). We are not claiming a three-valued
   verdict as an invention.
 - **Verdict freshness** with a principled volatility-derived horizon was published as
-  Freshness-Bounded Shield ([arXiv:2608.26306](https://arxiv.org/abs/2608.26306)) one week
-  before this project started, and does it better than the flat `expires_at` here.
-- **UCIRS** already has assumption records with a lifecycle.
+  *Approved Too Late* / Freshness-Bounded Shield
+  ([arXiv:2608.26306](https://arxiv.org/abs/2608.26306), 2026-08-26) one week before this
+  project started, and does it better than the flat `expires_at` here.
 
 If you want a gate, you may already have one. Use it.
 
 **New, as far as a search could find: the agent's own assumptions, made explicit and
 executable.** Every ledger in the list above is *human*-authored - a developer writes the
-YAML, an operator writes the goss file, a vendor writes the preflight spec. The closest
-thing, **AssumptionMiner**, extracts an LLM's implicit assumptions but never verifies them
-and never blocks.
+YAML, an operator writes the goss file, a vendor writes the preflight spec, and UCIRS says
+outright that it only checks an assumption *exists*.
+
+The one system that does extract an LLM's implicit assumptions is **AssumptionMiner**
+([arXiv:2607.22898](https://arxiv.org/abs/2607.22898)) - and it never verifies them and
+never blocks on them. It is the closest prior work to this project and the clearest
+statement of the gap: somebody has done the extraction, somebody has done the enforcement,
+nobody we could find had joined the two.
 
 The specific move here is: **the agent states what it is currently assuming, in
 machine-checkable form, and that statement is executed against reality before it acts.**
-`assumptions extract` is the product. The verification layer is commodity plumbing that
+`assumptionledger extract` is the product. The verification layer is commodity plumbing that
 happens to ship in the same binary, and that is exactly how you should value it.
 
 **The second contribution, smaller and real:** `contradicted` → *replan*, not `contradicted`
 → *deny*. Every gate above terminates in allow / deny / ask, which is fine for a human and
-close to useless for a planner. `assumptions explain` emits *what you assumed, what is
+close to useless for a planner. `assumptionledger explain` emits *what you assumed, what is
 actually true, and where the belief came from* as structured JSON:
 
 ```json
@@ -189,9 +211,9 @@ What is here instead, and it is weaker:
    would have to edit the repository, which shows up in a diff.
 2. **LLM-proposed assumptions enter as `inferred` and cannot be verified.** The lifecycle
    forbids `inferred → verified` outright, so a critical gate cannot be satisfied by
-   something a model asserted. A human (`assumptions promote`) or a matching deterministic
+   something a model asserted. A human (`assumptionledger promote`) or a matching deterministic
    rule has to promote it first. Tested in `tests/test_llm_extractor.py`.
-3. **`assumptions diff` names weakening explicitly** - a dropped critical assumption or a
+3. **`assumptionledger diff` names weakening explicitly** - a dropped critical assumption or a
    severity downgraded from `critical` to `info` is printed under a `WEAKENED` heading.
 
 That is defence in depth against a careless agent. It is not a defence against a
@@ -215,8 +237,8 @@ trace (JSON/YAML)                 ledger (YAML/JSON)              verdicts
 ### Extraction
 
 ```bash
-assumptions extract run.json --extractor rules -o assumptions.yaml   # default: offline
-assumptions rules                                                    # what it looks for
+assumptionledger extract run.json --extractor rules -o assumptions.yaml   # default: offline
+assumptionledger rules                                                    # what it looks for
 ```
 
 30 rules covering git, the filesystem, shell steps, SQL, containers, Kubernetes, cloud CLIs
@@ -226,7 +248,7 @@ the right cluster. Those are real assumptions that no local check can settle, so
 named and reported as `unverifiable`, never as fine. Regenerate those counts yourself:
 
 ```bash
-assumptions rules --count
+assumptionledger rules --count
 ```
 
 Rules are data, in [`src/assumptionledger/extract/rules_data/*.yaml`](src/assumptionledger/extract/rules_data).
@@ -239,7 +261,7 @@ assuming. It is off by default, works against Ollama or anything else that speak
 ### Verification
 
 Ten verifier types: `command`, `executable`, `file_exists`, `file_absent`, `checksum`,
-`git_clean`, `git_branch`, `http_status`, `json_path`, `env_var`. `assumptions verifiers`
+`git_clean`, `git_branch`, `http_status`, `json_path`, `env_var`. `assumptionledger verifiers`
 lists them with their config keys.
 
 **The one rule that matters:** a verifier that *cannot run* returns `unverifiable` - never
@@ -268,13 +290,13 @@ satisfying a critical gate.
 
 | Command | What it does |
 |---|---|
-| `assumptions extract TRACE` | trace → ledger (`--extractor rules\|llm\|both`) |
-| `assumptions check LEDGER` | run the verifiers; **exit 1** on a critical contradiction |
-| `assumptions explain LEDGER` | the structured replan payload |
-| `assumptions diff OLD NEW` | what changed, and what got weaker |
-| `assumptions promote LEDGER --id ID` | a human vouching for an inferred claim |
-| `assumptions rules` / `verifiers` | what is available |
-| `assumptions export --store DB --out F` | SQLite history → JSONL |
+| `assumptionledger extract TRACE` | trace → ledger (`--extractor rules\|llm\|both`) |
+| `assumptionledger check LEDGER` | run the verifiers; **exit 1** on a critical contradiction |
+| `assumptionledger explain LEDGER` | the structured replan payload |
+| `assumptionledger diff OLD NEW` | what changed, and what got weaker |
+| `assumptionledger promote LEDGER --id ID` | a human vouching for an inferred claim |
+| `assumptionledger rules` / `verifiers` | what is available |
+| `assumptionledger export --store DB --out F` | SQLite history → JSONL |
 
 Exit codes: `0` clear, `1` a critical assumption is contradicted (or, with `--strict`, could
 not be checked), `2` the command could not run. That is the CI contract.
@@ -288,9 +310,18 @@ The native trace format and OpenAI-style `messages` with `tool_calls`, documente
 ## Honest limitations
 
 - **The gate is a thin wrapper over capability that already exists.** `PreToolUse` hooks,
-  Kyverno, OPA and goss all do it, several of them better. If enforcement is all you want,
-  you do not need this.
+  Kyverno, OPA and goss all do it, several of them better - goss's `command` resource alone
+  is more complete than our entire verification spec. If enforcement is all you want, you do
+  not need this.
 - **An agent that authors weak preconditions defeats this.** See above. Not solved.
+- **Execution-based verification is a real objection, not a solved one.** AgentTrust rejects
+  this whole approach because it "reintroduces the very arbitrary-execution risk we are
+  guarding against", and they are right that a `command` verifier is an ACE surface. Our
+  answer is structural rather than clever: model output can never reach a command, and only
+  `rules`-authored assumptions may carry one, with no flag to override it
+  ([SECURITY.md](SECURITY.md)). That narrows the surface to the rule YAML in this repository.
+  It does not make it zero, and the cost is that you cannot hand-write a `command` verifier
+  in v0.1.
 - **30 rules is a floor, not a ceiling.** They are regular expressions. They will miss
   assumptions, and they will occasionally fire on something that only looks like a `git
   push`. Each rule has negative tests, which limits the damage without eliminating it.
@@ -329,7 +360,7 @@ admitted gap.
 ## Interop
 
 Ships CXS v0.1 schemas in [`schemas/`](schemas), vendored rather than imported - no sibling
-package is a dependency. `assumptions check --cxs-out DIR` writes a conformant
+package is a dependency. `assumptionledger check --cxs-out DIR` writes a conformant
 `manifest.json` and `outcomes.jsonl`. The mapping is narrow and stated in
 [docs/cxs-interop.md](docs/cxs-interop.md); notably an unverifiable assumption scores
 `null`, not `0.0`, because a check that could not run is not a check that failed.
@@ -356,7 +387,7 @@ The whole suite runs with no API key and no network access. If it does not, that
 ---
 
 <div align="center">
-<img src="docs/avatar.png" alt="" width="80" height="80">
+<img src="https://raw.githubusercontent.com/jimmyjames177414/assumptionledger/main/docs/avatar.png" width="80" alt="James Miller">
 
 Built by [jimmyjames177414](https://github.com/jimmyjames177414)
 

@@ -10,9 +10,14 @@ First release. The headline is **extraction**: getting an agent's implicit assum
 of a trace and into a form a machine can check. The enforcement half is deliberately
 presented as commodity plumbing, and the README says so by name.
 
+The console script is **`assumptionledger`**, with **`aledger`** as a short alias. It is
+deliberately not `assumptions`: that name belongs to an unrelated PyPI project (v1.1.0,
+2021) whose console script is also `assumptions`, so shipping under it would clobber an
+existing install.
+
 ### Added
 
-- **`assumptions extract`** - trace to ledger.
+- **`assumptionledger extract`** - trace to ledger.
   - `rules`: 30 deterministic rules over tool calls and arguments, emitting 33 assumption
     kinds. No model, no network, no API key. Rules are contributable YAML data in
     `extract/rules_data/`, covering git, filesystem, shell, SQL, containers, Kubernetes,
@@ -22,14 +27,14 @@ presented as commodity plumbing, and the README says so by name.
   - `both`: runs the rules first, then lets a matching rule promote a model claim.
 - **Ten verifiers** - `command`, `executable`, `file_exists`, `file_absent`, `checksum`,
   `git_clean`, `git_branch`, `http_status`, `json_path`, `env_var`.
-- **`assumptions check`** - runs them, prints a report, exits 1 on a contradicted critical
+- **`assumptionledger check`** - runs them, prints a report, exits 1 on a contradicted critical
   assumption. `--strict` also fails on a critical assumption that could not be checked.
-- **`assumptions explain`** - the structured replan payload: what you assumed, what is
+- **`assumptionledger explain`** - the structured replan payload: what you assumed, what is
   actually true, where the belief came from, and what is still unknown.
-- **`assumptions diff`** - what changed between two ledgers, with dropped critical
+- **`assumptionledger diff`** - what changed between two ledgers, with dropped critical
   assumptions and downgraded severities called out under `WEAKENED`.
-- **`assumptions promote`** - a human vouching for an `inferred` claim.
-- **`assumptions rules` / `verifiers` / `export`** - introspection and SQLite-to-JSONL export.
+- **`assumptionledger promote`** - a human vouching for an `inferred` claim.
+- **`assumptionledger rules` / `verifiers` / `export`** - introspection and SQLite-to-JSONL export.
 - **Lifecycle state machine** with `inferred`, `unverified`, `verified`, `contradicted`,
   `unverifiable`, `expired`, `superseded`, and no `inferred → verified` edge.
 - **Storage** - YAML/JSON ledger files plus an optional append-only SQLite history.
@@ -38,6 +43,12 @@ presented as commodity plumbing, and the README says so by name.
 
 ### Security
 
+- **Model output cannot reach the execution path.** AgentTrust's objection - that
+  execution-based verification "reintroduces the very arbitrary-execution risk we are
+  guarding against" - is answered structurally: the `llm` extractor emits no verifier, rule
+  promotion never lends a `command` verifier, and the engine refuses a program-executing
+  verifier on any assumption whose provenance is not `rules`, before `--allow-commands` is
+  even consulted. Every command this tool can run is in the rule YAML in this repository.
 - `command` verifiers are refused unless `--allow-commands` is passed, and `http_status` is
   refused unless `--allow-network` is passed. Every ledger loaded from disk is treated as
   untrusted; there is no trusted-file concept.

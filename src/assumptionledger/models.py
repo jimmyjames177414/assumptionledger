@@ -197,7 +197,7 @@ class Transition:
 def assumption_id(claim: str, rule: str | None = None) -> str:
     """Content-addressed id, derived from the claim and the rule that produced it.
 
-    Deliberately not a ULID. A stable id is what makes ``assumptions diff`` meaningful
+    Deliberately not a ULID. A stable id is what makes ``assumptionledger diff`` meaningful
     across runs, and it keeps output reproducible. The trace step is *not* part of the id,
     so an agent that pushes twice states the same assumption once - the ledger records the
     first step at which the belief appeared.

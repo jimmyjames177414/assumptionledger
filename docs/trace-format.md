@@ -1,6 +1,6 @@
 # Trace formats
 
-`assumptions extract` reads two shapes. Both may be JSON or YAML; the file is sniffed, not
+`assumptionledger extract` reads two shapes. Both may be JSON or YAML; the file is sniffed, not
 guessed from the extension.
 
 ## Native

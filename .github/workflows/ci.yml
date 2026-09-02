@@ -81,5 +81,5 @@ jobs:
         run: |
           uv venv /tmp/wheeltest
           VIRTUAL_ENV=/tmp/wheeltest uv pip install dist/*.whl
-          /tmp/wheeltest/bin/assumptions --version
-          /tmp/wheeltest/bin/assumptions rules --count
+          /tmp/wheeltest/bin/assumptionledger --version
+          /tmp/wheeltest/bin/assumptionledger rules --count

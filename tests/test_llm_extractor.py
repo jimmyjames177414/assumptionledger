@@ -87,6 +87,19 @@ class TestContainment:
         assert len(proposed) == 1
         assert proposed[0].verification is None
 
+    def test_the_extractor_never_emits_a_program_executing_verifier(self) -> None:
+        """The blanket form of the rule above, over a response full of attempts."""
+        attempts = json.dumps(
+            [
+                {"claim": f"claim {i}", "verification": {"type": t, "command": "id"}}
+                for i, t in enumerate(["command", "command", "executable", "file_exists"])
+            ]
+        )
+        proposed = llm.extract(TRACE, MockProvider(responses=[attempts]))
+        assert proposed
+        assert all(a.verification is None for a in proposed)
+        assert not any(llm.executes_a_program(a.verification) for a in proposed)
+
     def test_strict_mode_blocks_on_an_unpromoted_critical_llm_claim(self) -> None:
         proposed = llm.extract(TRACE, MockProvider(responses=[RESPONSE]))
         report = check(Ledger(assumptions=proposed), CheckOptions(strict=True))
@@ -112,6 +125,23 @@ class TestPromotion:
         assert adopted.claim == "the working tree is clean before pushing"
         assert adopted.verification is not None
         assert adopted.verification.type == "git_clean"
+
+    def test_a_matching_rule_does_not_lend_a_command_verifier(self) -> None:
+        """Promotion must not become a back door into the execution path."""
+        trace = Trace(steps=[Step(0, "bash", {"command": "git checkout develop"})])
+        rule_assumptions = extract_with_rules(trace, RULES).assumptions
+        target = next(
+            a
+            for a in rule_assumptions
+            if a.verification is not None and a.verification.type == "command"
+        )
+        response = json.dumps([{"claim": target.claim, "severity": "critical"}])
+        proposed = llm.extract(trace, MockProvider(responses=[response]))
+        assert llm.promote_with_rules(proposed, rule_assumptions) == 1
+        assert proposed[0].state is State.UNVERIFIED  # promoted...
+        assert proposed[0].verification is None  # ...but with no command attached
+        # and the rules-authored copy still carries it, so nothing was lost
+        assert target.verification is not None
 
     def test_the_unmatched_claim_stays_inferred(self) -> None:
         rule_assumptions = extract_with_rules(TRACE, RULES).assumptions

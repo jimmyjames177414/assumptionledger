@@ -138,6 +138,6 @@ def render(report: CheckReport, *, verbose: bool = False, stream: IO[str] | None
             lines.append(f"  {symbol[State.CONTRADICTED]} {row.assumption.claim}")
             lines.append(f"      actually: {actual}")
         lines.append("")
-        lines.append("Run `assumptions explain <ledger>` for the structured replan payload.")
+        lines.append("Run `assumptionledger explain <ledger>` for the structured replan payload.")
     lines.append("")
     return "\n".join(lines)

@@ -1,4 +1,4 @@
-"""``assumptions explain`` - the replan payload.
+"""``assumptionledger explain`` - the replan payload.
 
 Every gate we surveyed ends in allow, deny or ask. That is fine for a human operator and
 close to useless for a planner, which needs to know *what is actually true* so it can

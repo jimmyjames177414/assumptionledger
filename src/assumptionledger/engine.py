@@ -9,6 +9,17 @@ enforced here a second time:
 A verifier that raises, a verifier type that does not exist, a malformed spec, a missing
 verifier, a gate that is closed - all of them land in ``unverifiable``. There is no path
 through this module that turns "we could not check" into "checked and fine".
+
+The second invariant lives here and nowhere else, because this is the only place it could
+be bypassed:
+
+    **Only a ``rules``-authored assumption may carry a verifier that executes a program.**
+
+AgentTrust rejects execution-based verification precisely because it reintroduces "the
+very arbitrary-execution risk we are guarding against", and that objection is correct for
+any design where model output can reach a command. So model output cannot reach one:
+``command`` verifiers may only come from the version-controlled rule YAML in this
+repository, and ``--allow-commands`` does not lift that. See SECURITY.md.
 """
 
 from __future__ import annotations
@@ -35,9 +46,19 @@ from .states import transition
 #: Why an assumption was not checked at all (as opposed to checked and unverifiable).
 NOT_CHECKED_INFERRED = (
     "inferred, not promoted; a model-proposed claim is not evidence until a human or a "
-    "rule promotes it (assumptions promote)"
+    "rule promotes it (assumptionledger promote)"
 )
 NOT_CHECKED_SUPERSEDED = "superseded"
+
+#: The only provenance that may carry a program-executing verifier. Deliberately one
+#: entry: the commands this tool runs come from rule YAML that lives in version control
+#: and changes through a pull request, never from a ledger someone handed us.
+TRUSTED_COMMAND_EXTRACTORS = frozenset({"rules"})
+
+UNTRUSTED_COMMAND_REASON = (
+    "refused: a program-executing verifier on a {extractor}-authored assumption. Only "
+    "rules-authored assumptions may run commands, and --allow-commands does not lift this"
+)
 
 
 @dataclass(frozen=True)
@@ -81,7 +102,7 @@ class Row:
 
 @dataclass
 class CheckReport:
-    """The result of ``assumptions check``."""
+    """The result of ``assumptionledger check``."""
 
     ledger: Ledger
     rows: list[Row] = field(default_factory=list)
@@ -165,6 +186,12 @@ def check_assumption(
     info = verifiers.get(spec.type)
     if info is None:
         reason = f"unknown verifier type {spec.type!r}"
+        _settle(assumption, Verdict.UNVERIFIABLE, reason, reason)
+        return Row(assumption=assumption, verdict=Verdict.UNVERIFIABLE, reason=reason)
+
+    if info.executes_arbitrary and assumption.origin.extractor not in TRUSTED_COMMAND_EXTRACTORS:
+        # Checked before the opt-in flag, because the flag does not lift this one.
+        reason = UNTRUSTED_COMMAND_REASON.format(extractor=assumption.origin.extractor)
         _settle(assumption, Verdict.UNVERIFIABLE, reason, reason)
         return Row(assumption=assumption, verdict=Verdict.UNVERIFIABLE, reason=reason)
 

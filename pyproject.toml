@@ -40,7 +40,10 @@ Issues = "https://github.com/jimmyjames177414/assumptionledger/issues"
 Changelog = "https://github.com/jimmyjames177414/assumptionledger/blob/main/CHANGELOG.md"
 
 [project.scripts]
-assumptions = "assumptionledger.cli:main"
+# `assumptions` is taken on PyPI by an unrelated project whose console script has the
+# same name, so installing both would clobber. `aledger` is the short alias.
+assumptionledger = "assumptionledger.cli:main"
+aledger = "assumptionledger.cli:main"
 
 [project.optional-dependencies]
 dev = [

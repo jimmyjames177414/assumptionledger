@@ -25,7 +25,7 @@ answer picks the severity: `critical` for the second, `warn` for the first.
 
 ## Can it be checked locally?
 
-- [ ] Yes, with one of the existing verifiers (`assumptions verifiers`)
+- [ ] Yes, with one of the existing verifiers (`assumptionledger verifiers`)
 - [ ] Yes, but it needs a new verifier
 - [ ] No - name it and report it as `unverifiable`
 

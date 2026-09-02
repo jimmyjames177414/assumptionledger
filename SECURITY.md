@@ -11,7 +11,7 @@ someone's code".
 
 So the rule is blunt:
 
-> `assumptions` never runs a `command` verifier unless you pass `--allow-commands` on that
+> `assumptionledger` never runs a `command` verifier unless you pass `--allow-commands` on that
 > invocation, and never makes a network request unless you pass `--allow-network`.
 
 There is no trusted-file concept, no signature, no "generated locally so it is fine"
@@ -22,10 +22,54 @@ A refused verifier reports **`unverifiable`**, never `verified`. Refusing to che
 something can never look like having checked it.
 
 ```
-$ assumptions check downloaded.yaml
+$ assumptionledger check downloaded.yaml
   ? the deployment target is staging
       unverifiable - command verifiers are disabled; re-run with --allow-commands to run them
 ```
+
+## "Execution-based verification reintroduces the risk you are guarding against"
+
+That is AgentTrust's objection to this entire category of design, in their words, and it
+is a fair one. Stated plainly: `verification: {type: command}` is an arbitrary-code-execution
+surface. If an LLM authored that command, it is an arbitrary-code-execution surface **driven
+by model output** - which is precisely the thing an agent guardrail exists to contain. A
+tool that asks a model what an agent assumed and then executes the model's answer would be
+a liability dressed as a safety net.
+
+The answer here is not to argue with it. It is to make model output structurally incapable
+of reaching the execution path:
+
+1. **The `llm` extractor emits no verifier at all.** If a model proposes a `verification`
+   block, it is dropped unread rather than validated. Nothing to sanitise, so nothing to
+   get wrong.
+2. **A model-proposed claim never adopts a `command` verifier, even from a matching rule.**
+   `promote_with_rules` will lend a promoted claim a `file_exists` or a `git_clean`, but
+   never a program-executing one. The rules-authored assumption already carries that
+   verifier, so refusing costs nothing.
+3. **The engine refuses at check time on provenance, before the opt-in flag is consulted.**
+   Only an assumption whose `origin.extractor` is `rules` may carry a program-executing
+   verifier. `--allow-commands` does **not** lift this. There is no flag that does.
+
+The property that falls out, and the one worth trusting:
+
+> **Every command this tool will ever run is written in the rule YAML in this repository.**
+> It arrived through a pull request, it is in version control, and you can read all of it
+> with `assumptionledger rules`. A ledger file cannot introduce a new one, and neither can
+> a model.
+
+`--allow-commands` therefore means "run the commands *our own rule files* chose", which is
+a considerably easier thing to reason about than "run whatever this file says".
+
+Enforced in `engine.py` (`TRUSTED_COMMAND_EXTRACTORS`) and `extract/llm.py`, and tested in
+`tests/test_command_security.py::TestModelAuthoredCommandsAreRefusedOutright`, which
+includes the control case proving the refusal is about provenance rather than about the
+spec.
+
+**The cost, stated honestly:** you cannot hand-write a `command` verifier into a ledger and
+have it run in v0.1. A human-authored ledger is not a model, and this rule does not
+distinguish them - `TRUSTED_COMMAND_EXTRACTORS` is a one-entry set precisely so that
+widening it is a visible, deliberate change rather than a default. Until then, a check you
+want to run as a program belongs in a rule.
 
 ## What is safe by construction
 
@@ -34,7 +78,7 @@ not let the *file* choose what happens:
 
 | Verifier | Runs a program? | Gated? | Why |
 |---|---|---|---|
-| `command` | **yes, one the file names** | `--allow-commands` | The ledger picks the argv. This is the boundary. |
+| `command` | **yes, one the file names** | `--allow-commands` **and** `rules` provenance | The ledger picks the argv. This is the boundary. |
 | `http_status` | no, but makes a request | `--allow-network` | The ledger picks the URL. Outbound requests can exfiltrate and can be used to probe your network. |
 | `git_clean`, `git_branch` | yes, argv fixed by us | no | The file can choose *which directory*, never *which program*. |
 | `executable` | no - `shutil.which` only | no | Looks at PATH; starts nothing. |
@@ -63,19 +107,18 @@ element rather than anything else. See `tests/test_rules.py::TestTemplating`.
 
 ## The LLM extractor cannot author a verifier
 
-`assumptions extract --extractor llm` asks a model what the agent was assuming. If the
-model proposes a `verification` block, **it is discarded unread.** A model that could
-author a verifier could author a command, and the opt-in flag would then be protecting you
-from a file rather than from the model that wrote it.
+Covered above, and worth restating on its own: `assumptionledger extract --extractor llm`
+asks a model what the agent was assuming, and if the model proposes a `verification` block
+**it is discarded unread**.
 
 Model-proposed claims also enter as `inferred`, a state from which the lifecycle forbids a
-direct transition to `verified`. A human (`assumptions promote`) or a deterministic rule
-has to promote them first.
+direct transition to `verified`. A human (`assumptionledger promote`) or a deterministic
+rule has to promote them first, and promotion never lends them a command.
 
 ## What this tool does not protect you from
 
 - **An agent that writes itself weak preconditions.** If the thing being checked also
-  authors the checks, it can author easy ones. `assumptions diff` makes that visible in
+  authors the checks, it can author easy ones. `assumptionledger diff` makes that visible in
   review; nothing here prevents it. Progent's SMT-checked monotonic confinement is the
   real answer and v0.1 does not implement it.
 - **A contradicted assumption is not a proof that an action is wrong.** It means stop and

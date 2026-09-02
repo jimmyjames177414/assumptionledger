@@ -12,14 +12,14 @@ labels: ["bug"]
 ## Reproduce
 
 ```bash
-assumptions ...
+assumptionledger ...
 ```
 
 Please include the trace or ledger if you can share it, with anything sensitive removed.
 
 ## Environment
 
-- `assumptions --version`:
+- `assumptionledger --version`:
 - Python:
 - OS:
 

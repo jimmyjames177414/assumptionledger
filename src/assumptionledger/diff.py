@@ -1,4 +1,4 @@
-"""``assumptions diff`` - what changed between two ledgers.
+"""``assumptionledger diff`` - what changed between two ledgers.
 
 This exists for a specific failure mode named in NOVELTY.md: if an agent authors its own
 preconditions, nothing stops it authoring weaker ones next time. A diff will not prevent

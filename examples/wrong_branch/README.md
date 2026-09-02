@@ -12,10 +12,10 @@ Offline. No API key, no network, no model. Exits **1**, which is the point.
    modified `README.md`, an untracked `scratch.txt`, and no remote called `origin`.
 2. Writes a synthetic four-step agent trace - read a file, check out `main`, write
    `src/app.py`, `git push origin main`. Completely ordinary.
-3. Runs `assumptions extract --extractor rules`, which produces seven assumptions from
+3. Runs `assumptionledger extract --extractor rules`, which produces seven assumptions from
    those four steps without anyone writing one by hand.
-4. Runs `assumptions check` twice: once with the defaults, once with `--allow-commands`.
-5. Prints the `assumptions explain` payload for the contradiction.
+4. Runs `assumptionledger check` twice: once with the defaults, once with `--allow-commands`.
+5. Prints the `assumptionledger explain` payload for the contradiction.
 
 Everything it asserts about the repository is checked against the repository that actually
 exists on disk. Nothing here is a fixture pretending to be a measurement.
@@ -37,6 +37,6 @@ exists on disk. Nothing here is a fixture pretending to be a measurement.
 
 ## Adapting it
 
-Point `assumptions extract` at your own trace - see
+Point `assumptionledger extract` at your own trace - see
 [docs/trace-format.md](../../docs/trace-format.md). The rules do not care where the trace
 came from.

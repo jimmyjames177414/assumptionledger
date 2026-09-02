@@ -4,9 +4,9 @@ A rule turns "the agent did X" into "then the agent is assuming Y". It is YAML, 
 and it lives in [`src/assumptionledger/extract/rules_data/`](../src/assumptionledger/extract/rules_data).
 
 ```bash
-assumptions rules            # everything currently loaded
-assumptions rules --count    # the honest headline number
-assumptions verifiers        # what you can attach
+assumptionledger rules            # everything currently loaded
+assumptionledger rules --count    # the honest headline number
+assumptionledger verifiers        # what you can attach
 ```
 
 ## Shape
@@ -63,6 +63,12 @@ a warning is recorded (visible with `extract --verbose`). It is never rendered a
 **Values interpolated into the `command` field of a `command` verifier are shell-quoted
 automatically.** They come from a trace an agent wrote, and that trace may contain
 attacker-influenced text. You do not need to quote them yourself, and you should not try.
+
+A rule is also the *only* place a `command` verifier can come from. A ledger that was not
+produced by the rules extractor cannot run one at all, no matter what flags are passed
+(see [SECURITY.md](../SECURITY.md)). So a `command:` you write here becomes part of the
+set of programs this tool is ever willing to run - keep it read-only, keep it short, and
+expect a reviewer to read it as carefully as they would a shell script.
 
 ## Choosing a severity
 

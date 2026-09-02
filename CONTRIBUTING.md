@@ -74,7 +74,10 @@ not know". Add a test that drives the real failure, not a mocked one.
 
 If your verifier runs a program the *ledger file* names, pass `executes_arbitrary=True`. If
 it makes an outbound request, pass `performs_network=True`. Both put it behind an opt-in
-flag. Getting this wrong is the one mistake that turns this tool into a liability.
+flag, and `executes_arbitrary=True` additionally restricts it to `rules`-authored
+assumptions, with no flag that overrides that. Getting this wrong is the one mistake that
+turns this tool into a liability - read the arbitrary-execution section of SECURITY.md
+before you set either.
 
 ## Adding a trace loader (`good-first-issue`)
 

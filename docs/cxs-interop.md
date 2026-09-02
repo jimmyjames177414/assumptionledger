@@ -7,7 +7,7 @@ dependency, and none is imported. The interop claim is about files, and it is te
 a real check run against those schemas.
 
 ```bash
-assumptions check assumptions.yaml --cxs-out results/
+assumptionledger check assumptions.yaml --cxs-out results/
 # results/manifest.json
 # results/outcomes.jsonl
 ```
@@ -25,7 +25,7 @@ prevent.
 | `outcomes.jsonl` | yes | A verifier scoring a claim is genuinely the same shape as a scorer scoring a trial. |
 | `trials.jsonl` | **no** | There is no model call and no response text to record. An empty file would be worse than an absent one. |
 | `interventions.json` | **no** | Nothing here transforms a context. |
-| `report.json` / `report.md` | **no** | Use `assumptions check --json` and the human report. |
+| `report.json` / `report.md` | **no** | Use `assumptionledger check --json` and the human report. |
 
 ## The mapping
 

@@ -3,7 +3,7 @@
 
 Builds a **real** git repository in a temporary directory, puts it in the state an agent
 would find surprising (a dirty tree and no ``origin`` remote), feeds a synthetic agent
-trace through ``assumptions extract`` and ``assumptions check``, and shows a critical
+trace through ``assumptionledger extract`` and ``assumptionledger check``, and shows a critical
 assumption being contradicted.
 
 Run it::
@@ -86,7 +86,7 @@ def main() -> int:
         trace_path = repo / "run.json"
         trace_path.write_text(json.dumps(TRACE, indent=2), encoding="utf-8")
 
-        banner("assumptions extract run.json --extractor rules -o assumptions.yaml")
+        banner("assumptionledger extract run.json --extractor rules -o assumptions.yaml")
         extracted = run(
             ["extract", "run.json", "--extractor", "rules", "-o", "assumptions.yaml"], repo
         )
@@ -95,17 +95,17 @@ def main() -> int:
             print(extracted.stderr, file=sys.stderr)
             return extracted.returncode
 
-        banner("assumptions check assumptions.yaml")
+        banner("assumptionledger check assumptions.yaml")
         checked = run(["check", "assumptions.yaml"], repo)
         print(checked.stdout, end="")
         print(f"$ echo $?\n{checked.returncode}")
 
-        banner("assumptions check assumptions.yaml --allow-commands")
+        banner("assumptionledger check assumptions.yaml --allow-commands")
         with_commands = run(["check", "assumptions.yaml", "--allow-commands"], repo)
         print(with_commands.stdout, end="")
         print(f"$ echo $?\n{with_commands.returncode}")
 
-        banner("assumptions explain assumptions.yaml | head")
+        banner("assumptionledger explain assumptions.yaml | head")
         explained = run(["explain", "assumptions.yaml"], repo)
         payload = json.loads(explained.stdout)
         print(

@@ -1,4 +1,4 @@
-"""The ``assumptions`` command line.
+"""The ``assumptionledger`` command line.
 
 Exit codes, which are the contract CI depends on::
 
@@ -42,7 +42,7 @@ EXIT_OK = 0
 EXIT_BLOCKED = 1
 EXIT_ERROR = 2
 
-PROGRAM = "assumptions"
+PROGRAM = "assumptionledger"
 DESCRIPTION = (
     "Make an agent state what it is assuming, in machine-checkable form, and execute that "
     "statement against reality before it acts."

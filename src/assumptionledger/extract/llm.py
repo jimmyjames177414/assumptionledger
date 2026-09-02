@@ -1,15 +1,24 @@
 """The optional ``llm`` extractor.
 
-Off by default, and deliberately hemmed in. Two rules are enforced here rather than
+Off by default, and deliberately hemmed in. Three rules are enforced here rather than
 documented and hoped for:
 
 1. **Everything it produces enters as ``inferred``.** An inferred assumption cannot
    transition straight to ``verified`` (see ``states.py``), so a model-proposed claim can
-   never satisfy a critical gate on its own. A human (``assumptions promote``) or a
+   never satisfy a critical gate on its own. A human (``assumptionledger promote``) or a
    deterministic rule (:func:`promote_with_rules`) has to promote it first.
 2. **Any verifier the model proposes is discarded.** A verifier is a thing that runs on
    your machine. Letting a model author one would turn "ask the model what it assumed"
    into remote code execution, so the ``verification`` field is dropped unread.
+3. **Nothing here ever ends up holding a program-executing verifier**, not even one a rule
+   wrote. :func:`promote_with_rules` adopts a matching rule's verifier, but refuses to
+   adopt a ``command`` one - the rules-authored assumption already carries that verifier,
+   so nothing is lost, and the model is kept entirely out of the execution path.
+
+Rule 3 is the answer to AgentTrust's objection that execution-based verification
+"reintroduces the very arbitrary-execution risk we are guarding against". The engine
+enforces it a second time at check time, because that is the only other place it could be
+bypassed.
 
 The model is useful for the assumptions no regex will ever find - domain beliefs, ordering
 beliefs, beliefs about what a previous step returned. It is not useful as evidence.
@@ -21,7 +30,8 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 
-from ..models import Assumption, Origin, Severity, State
+from .. import verifiers
+from ..models import Assumption, Origin, Severity, State, VerifierSpec
 from ..provider import Provider, estimate_tokens
 from ..states import promote
 from .traces import Trace
@@ -149,6 +159,10 @@ def promote_with_rules(
     ``inferred``, because the cost of wrongly promoting a claim is that a model gets to
     satisfy a critical gate, and the cost of wrongly leaving one alone is a ``?`` in a
     report. Returns the number promoted.
+
+    A ``command`` verifier is never adopted, even from a matching rule. The rules-authored
+    assumption is already in the ledger carrying that verifier, so refusing costs nothing
+    and keeps model output entirely out of the path that starts a process.
     """
     by_claim = {normalise_claim(a.claim): a for a in rule_assumptions}
     promoted = 0
@@ -163,6 +177,16 @@ def promote_with_rules(
             by="rule",
             reason=f"claim independently found by rule {match.origin.rule}",
         )
-        assumption.verification = match.verification
+        assumption.verification = (
+            None if executes_a_program(match.verification) else match.verification
+        )
         promoted += 1
     return promoted
+
+
+def executes_a_program(spec: VerifierSpec | None) -> bool:
+    """True if this verifier lets whoever wrote the spec choose a program to run."""
+    if spec is None:
+        return False
+    info = verifiers.get(spec.type)
+    return info is not None and info.executes_arbitrary
