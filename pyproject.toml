@@ -1,0 +1,90 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "assumptionledger"
+version = "0.1.0"
+description = "Make an agent state what it is assuming, in machine-checkable form, and execute that statement against reality before it acts."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "jimmyjames177414" }]
+keywords = [
+    "agents",
+    "assumptions",
+    "preconditions",
+    "verification",
+    "llm",
+    "guardrails",
+    "replanning",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+dependencies = ["PyYAML>=6.0"]
+
+[project.urls]
+Homepage = "https://github.com/jimmyjames177414/assumptionledger"
+Source = "https://github.com/jimmyjames177414/assumptionledger"
+Issues = "https://github.com/jimmyjames177414/assumptionledger/issues"
+Changelog = "https://github.com/jimmyjames177414/assumptionledger/blob/main/CHANGELOG.md"
+
+[project.scripts]
+assumptions = "assumptionledger.cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "jsonschema>=4.20",
+    "types-PyYAML>=6.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/assumptionledger"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/", "tests/", "schemas/", "examples/", "docs/", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "live: requires a live model endpoint or network access (deselected by default)",
+]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "W", "C4", "SIM", "RUF"]
+ignore = [
+    # Rule/verifier registries read better as explicit dicts than comprehensions.
+    "C408",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unreachable = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = "yaml"
+ignore_missing_imports = true
