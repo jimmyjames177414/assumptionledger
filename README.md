@@ -101,19 +101,19 @@ rather than from a person, and then run them. That is the part this tool is for.
 an action is a solved, shipped, commoditised problem. Saying otherwise would be disproved by
 anyone who has read a docs page:
 
-- **[Claude Code `PreToolUse` hooks](https://code.claude.com/docs/en/hooks)** run an
+- [Claude Code `PreToolUse` hooks](https://code.claude.com/docs/en/hooks) run an
   arbitrary command before a tool call, inspect live state and return
   `permissionDecision: "deny"`; exit code 2 blocks unconditionally. `git status --porcelain`
   to non-empty to deny is **four lines of bash**, today, with no library at all.
-- **[Kyverno](https://github.com/kyverno/kyverno)** (8,098★) has done live-state admission
+- [Kyverno](https://github.com/kyverno/kyverno) (8,098★) has done live-state admission
   control in production since 2019: policies call `resource.Get()` at admission time and
   reject.
-- **goss** (5,959★, pushed 2026-09-02). Its `command` resource has `exec`, `exit-status`,
+- goss (5,959★, pushed 2026-09-02). Its `command` resource has `exec`, `exit-status`,
   `stdout`, `stderr`, `timeout`, `skip` and retry, and it is one of 17 resource types.
   **That is strictly more complete than our verification spec**, and it has been shipping for
   years. If executable state predicates in YAML are what you want, goss is the mature answer
   and this is not it.
-- **[UCIRS](https://www.npmjs.com/package/ucirs)** staked this exact ground first:
+- [UCIRS](https://www.npmjs.com/package/ucirs) staked this exact ground first:
   `.ucirs/assumptions.yaml`, states `active | aged | expired | unknown`, `expiresAt`,
   `reviewAfter`, and it blocks commits on irreversible changes that lack an assumption. Its
   own README says:
@@ -121,26 +121,26 @@ anyone who has read a docs page:
 
   That sentence is the best third-party statement of why executable verification is worth
   building, and it is also proof that someone got to the assumption-ledger idea before us.
-- **Open Policy Agent / Rego** and **Cedar** are mature declarative action gating.
-- **Microsoft's agent-governance-toolkit** (6,180★) governs agent behaviour at organisation
+- Open Policy Agent / Rego and Cedar are mature declarative action gating.
+- Microsoft's agent-governance-toolkit (6,180★) governs agent behaviour at organisation
   scale.
-- **AgentSpec** ([arXiv:2503.18666](https://arxiv.org/abs/2503.18666)) and **Progent** are
+- AgentSpec ([arXiv:2503.18666](https://arxiv.org/abs/2503.18666)) and Progent are
   peer-reviewed agent action gating; Progent uses SMT-checked monotonic confinement, which is
   a considerably higher bar than anything here.
-- **Design by contract**, Eiffel, `icontract`, `deal`, Dafny, SPARK, has had preconditions
+- Design by contract, Eiffel, `icontract`, `deal`, Dafny, SPARK, has had preconditions
   since the 1980s.
-- **`verified` / `contradicted` / `unverifiable`** is LTL3's `true` / `false` / `inconclusive`
+- `verified` / `contradicted` / `unverifiable` is LTL3's `true` / `false` / `inconclusive`
   renamed (Bauer, Leucker and Schallhart). We are not claiming a three-valued verdict as an
   invention.
-- **Verdict freshness** with a principled volatility-derived horizon was published as
+- Verdict freshness with a principled volatility-derived horizon was published as
   *Approved Too Late* / Freshness-Bounded Shield
   ([arXiv:2608.26306](https://arxiv.org/abs/2608.26306), 2026-08-26) one week before this
   project started, and does it better than the flat `expires_at` here.
 
 If you want a gate, you may already have one. Use it.
 
-**New, as far as a search could find: the agent's own assumptions, made explicit and
-executable.** Every ledger in the list above is *human*-authored. A developer writes the YAML,
+**New, as far as a search could find:** the agent's own assumptions, made explicit and
+executable. Every ledger in the list above is *human*-authored. A developer writes the YAML,
 an operator writes the goss file, a vendor writes the preflight spec, and UCIRS says outright
 that it only checks an assumption *exists*.
 
@@ -150,8 +150,8 @@ blocks on them. It is the closest prior work to this project and the clearest st
 the gap: somebody has done the extraction, somebody has done the enforcement, nobody we could
 find had joined the two.
 
-The specific move here is: **the agent states what it is currently assuming, in
-machine-checkable form, and that statement is executed against reality before it acts.**
+The specific move here is: the agent states what it is currently assuming, in
+machine-checkable form, and that statement is executed against reality before it acts.
 `assumptionledger extract` is the product. The verification layer is commodity plumbing that
 happens to ship in the same binary, and that is exactly how you should value it.
 
@@ -182,13 +182,13 @@ Feed that back to whatever produced the trace. `next_action` is the commodity pa
 is the point.
 
 The full novelty assessment, with sources and the claims we are forbidden from making, is in
-**[NOVELTY.md](NOVELTY.md)**.
+[NOVELTY.md](NOVELTY.md).
 
 ## If an agent writes its own preconditions, what stops it writing weak ones?
 
-Nothing, in v0.1. This is not a footnote. It is the central objection to the entire idea, and
-the honest answer is that Progent's SMT-checked monotonic confinement, a formal guarantee
-that a policy can only ever get stricter, is the bar, and there is nothing like it here.
+Nothing, in v0.1. This is not a footnote. It is the central objection to the entire idea. The
+honest answer is that Progent's SMT-checked monotonic confinement, a formal guarantee that a
+policy can only ever get stricter, is the bar, and there is nothing like it here.
 
 What is here instead, and it is weaker:
 
@@ -287,7 +287,7 @@ stateDiagram-v2
 
 `contradicted`, `unverifiable` and `expired` can each move to any of the others on a later
 run, and any state can be `superseded`, which is terminal. The edge that does not exist is
-**`inferred` to `verified`**. That single missing transition is what keeps a model from
+`inferred` to `verified`. That single missing transition is what keeps a model from
 satisfying a critical gate, and it is enforced in `states.py` rather than by convention.
 
 ### Input formats
@@ -344,7 +344,7 @@ not be checked), `2` the command could not run. That is the CI contract.
 - **Execution-based verification is a real objection, not a solved one.** AgentTrust rejects
   this whole approach because it "reintroduces the very arbitrary-execution risk we are
   guarding against", and they are right that a `command` verifier is an ACE surface. Our
-  answer is structural rather than clever, and the cost of it is that you cannot hand-write a
+  answer is structural rather than clever. The cost of it is that you cannot hand-write a
   `command` verifier in v0.1.
 - **30 rules is a floor, not a ceiling.** They are regular expressions. They will miss
   assumptions, and they will occasionally fire on something that only looks like a `git push`.
@@ -359,7 +359,7 @@ not be checked), `2` the command could not run. That is the CI contract.
 - **Freshness is a flat `expires_at`.** Freshness-Bounded Shield
   ([arXiv:2608.26306](https://arxiv.org/abs/2608.26306), one week older than this project)
   derives horizons from measured volatility. We do not.
-- **Time of check to time of use is unsolved here** and is a
+- Time of check to time of use is unsolved here and is a
   [named, measured problem](https://arxiv.org/abs/2508.17155). A verdict describes the moment
   the verifier ran.
 - **No runtime interception.** You invoke it; it does not invoke itself. There is no proxy and
