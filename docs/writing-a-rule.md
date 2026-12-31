@@ -20,8 +20,10 @@ assumptionledger verifiers        # what you can attach
     tools: [bash, shell, sh, run_command]
     argument: [command, cmd, script]
     # A dry run sends nothing. Asked of each push by itself, so that a dry run in front of a
-    # real push in the same command does not hide the real one.
-    pattern: '\bgit\s+push\b(?![^\n;&|#]*\s(?:--dry-run|-n)(?=[\s;&|]|$))'
+    # real push in the same command does not hide the real one. Only a push made of plain
+    # words and options known to take no value counts: in anything else (quotes with spaces,
+    # `$`, `-o`, `--no-dry-run`) the "-n" may not be an option of the push.
+    pattern: '\bgit\s+push\b(?!(?=[^\n;&|#]*[ \t](?:--dry-run|-n)(?=[\s;&|]|$))(?:[ \t]+(?:(["'']?)(?!-)[\w./:@+=,~-]+\1|-[46dfnquv]+|--(?:all|atomic|branches|delete|dry-run|follow-tags|force|force-if-includes|force-with-lease|mirror|no-verify|porcelain|progress|prune|quiet|set-upstream|tags|verbose)|--[a-z-]+=[\w./:@+,-]*|\d?>>?[ \t]*(?:&\d|[\w./][\w./-]*))(?=[\s;&|]|$))*[ \t]*(?:[\n;|#]|&(?!>)|$))'
   emit:
     - claim: "the working tree is clean before pushing"
       severity: critical

@@ -114,7 +114,16 @@ class TestGitRules:
         ]
 
     @pytest.mark.parametrize(
-        "command", ["git push --dry-run", "git push origin website -n", "git push --dry-run; ls"]
+        "command",
+        [
+            "git push --dry-run",
+            "git push origin website -n",
+            "git push --dry-run; ls",
+            "git push -n -u --force-with-lease origin HEAD:main",
+            "git push --dry-run origin 'website' 2>&1 | tail -5",
+            "git push -n >/dev/null && ls",
+            "git push --push-option=x --dry-run  # only a try",
+        ],
     )
     def test_a_dry_run_does_not_claim_a_clean_tree(self, command: str) -> None:
         assert fire_rule("git-push-requires-clean-tree", "bash", command=command) == []
@@ -127,6 +136,20 @@ class TestGitRules:
             "git push origin website && npm publish --dry-run",
             "git push origin website # not a --dry-run",
             "git push --no-verify origin fix--dry-run",
+            # The words stand behind the push, but are not an option of it.
+            'git push origin "$(echo -n website)"',
+            "git push origin $(echo -n website)",
+            "git push origin `echo -n website`",
+            "git push origin HEAD:refs/heads/backup-$(git log -n 1 --format=%h)",
+            "git push -o 'note -n here' origin website",
+            "git push -o -n origin website",
+            "git push --repo --dry-run website",
+            'bash -c "git push origin" -n',
+            # Something behind it takes the dry run back, or may.
+            "git push --dry-run --no-dry-run origin website",
+            "git push -n origin website --no-dry",
+            "git push -n origin $MORE",
+            "git push -n &>log --no-dry-run origin website",
         ],
     )
     def test_a_dry_run_does_not_hide_a_real_push(self, command: str) -> None:
