@@ -63,6 +63,11 @@ class TestRuleFilesAreWellFormed:
         assert len(ids) == len(set(ids))
         assert all(r.id == r.id.lower().replace("_", "-") for r in RULES)
 
+    def test_every_kind_of_assumption_has_its_own_words(self) -> None:
+        """`rules --count` gives a number of kinds, so no two of them may read the same."""
+        claims = [emission.claim for rule in RULES for emission in rule.emit]
+        assert sorted(set(claims)) == sorted(claims)
+
     def test_unverifiable_claims_are_tagged_as_such(self) -> None:
         """A rule with no verifier must say so, so the ledger is honest by construction."""
         for rule in RULES:
@@ -401,8 +406,9 @@ class TestHttpRules:
         )
 
     def test_curl_in_a_shell_claims_the_same_thing(self) -> None:
-        assert "the endpoint https://api.example.invalid/health responds with 200" in fire(
-            "bash", command="curl -s https://api.example.invalid/health"
+        assert (
+            "the endpoint https://api.example.invalid/health responds with 200 to a shell command"
+            in fire("bash", command="curl -s https://api.example.invalid/health")
         )
 
 

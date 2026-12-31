@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
 - `git push --dry-run` no longer claims that the tree must be clean, as the docs already said.
 - `explain` writes the checked folder as `.` and your home folder as `~`. Its payload is meant
   for a model and carried their full paths.
+- Two of the 33 kinds of assumption had the same words. The one for `curl` and `wget` now
+  says "to a shell command".
 
 ## [0.1.0] - 2026-09-02
 
