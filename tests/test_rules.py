@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import re
 import shlex
+from pathlib import Path
 
 import pytest
+import yaml
 
 from assumptionledger.extract.rules import (
     Emission,
@@ -94,6 +96,37 @@ class TestRuleFilesAreWellFormed:
 
 
 class TestGitRules:
+    def test_the_rule_in_the_docs_is_the_rule_that_ships(self) -> None:
+        docs = Path(__file__).parents[1] / "docs" / "writing-a-rule.md"
+        block = docs.read_text(encoding="utf-8").split("```yaml\n", 1)[1].split("```", 1)[0]
+        (shown,) = yaml.safe_load(block)
+        shipped = BY_ID[shown["id"]]
+        assert shown["match"]["pattern"] == shipped.pattern.pattern
+        assert "not_pattern" not in shown["match"] and shipped.not_pattern is None
+        assert set(shown["match"]["tools"]) <= set(shipped.tools)
+        assert [(e["claim"], e["verification"]) for e in shown["emit"]] == [
+            (e.claim, e.verification) for e in shipped.emit
+        ]
+
+    @pytest.mark.parametrize(
+        "command", ["git push --dry-run", "git push origin website -n", "git push --dry-run; ls"]
+    )
+    def test_a_dry_run_does_not_claim_a_clean_tree(self, command: str) -> None:
+        assert fire_rule("git-push-requires-clean-tree", "bash", command=command) == []
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "git push --dry-run && git push",
+            "git push && git push --dry-run",
+            "git push origin website && npm publish --dry-run",
+            "git push origin website # not a --dry-run",
+            "git push --no-verify origin fix--dry-run",
+        ],
+    )
+    def test_a_dry_run_does_not_hide_a_real_push(self, command: str) -> None:
+        assert fire_rule("git-push-requires-clean-tree", "bash", command=command)
+
     def test_push_claims_a_clean_tree(self) -> None:
         assert "the working tree is clean before pushing" in fire(
             "bash", command="git push origin main"

@@ -12,7 +12,9 @@
   match:
     tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
     argument: [command, cmd, script]
-    pattern: '\bgit\s+push\b'
+    # A dry run sends nothing. Asked of each push by itself, so that a dry run in front of a
+    # real push in the same command does not hide the real one.
+    pattern: '\bgit\s+push\b(?![^\n;&|#]*\s(?:--dry-run|-n)(?=[\s;&|]|$))'
   emit:
     - claim: "the working tree is clean before pushing"
       severity: critical

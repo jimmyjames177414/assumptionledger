@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 - `git add index.html && git commit -m time && git push` is no longer blocked for the change
   that it commits itself, and no longer said to have nothing staged. What its commit does not
   take still blocks. Only a plain chain of `&&` is read this way.
+- `git push --dry-run` no longer claims that the tree must be clean, as the docs already said.
 
 ## [0.1.0] - 2026-09-02
 
