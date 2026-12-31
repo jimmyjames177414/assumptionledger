@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from assumptionledger.engine import CheckOptions, CheckReport, check
-from assumptionledger.extract.rules import extract
+from assumptionledger.extract.rules import extract, load_rules
 from assumptionledger.extract.traces import Step, Trace
 from assumptionledger.models import Ledger
 
@@ -98,6 +98,12 @@ def test_it_names_only_what_is_really_left_behind(
         f"git add -A && git commit --dry-run -m x && {PUSH}",
         f"echo 'git add -A && git commit -m x' && {PUSH}",
         f"git status # && git add -A && git commit -m x && {PUSH}",
+        # It writes a file itself, after the add.
+        f'git add -A && git commit -m "$(date > made.txt; echo hi)" && {PUSH}',
+        f'git add -A && git commit -m "`make`" && {PUSH}',
+        f"git add -A && git commit -m \"$(cat <<'EOF'\nx\nEOF\ndate > made.txt)\" && {PUSH}",
+        f"git add -A && git commit -m x && git log --output=o.txt && {PUSH}",
+        f"git add -A && git commit -m x && git diff --outp o.txt && {PUSH}",
         # Another set of files than the words say.
         f"git add * && git commit -m x && {PUSH}",
         f"git add -A $DRY && git commit -m x && {PUSH}",
@@ -137,6 +143,22 @@ def test_a_step_in_another_folder_is_not_excused(repo: Path) -> None:
     good = f"git add . && git commit -m x && {PUSH}"
     assert report(repo, {"command": good, "cwd": "sub"}).blocked
     assert left_behind(repo, "cd sub", good)
+
+
+def test_a_rule_that_checks_another_repository_is_not_excused(tmp_path: Path) -> None:
+    file = tmp_path / "own.yaml"
+    file.write_text(
+        "- id: own\n  description: x\n  match: {pattern: 'deploy-all'}\n  emit:\n"
+        "    - claim: here\n      verification: {type: git_clean, repo: '.'}\n"
+        "    - claim: there\n      verification: {type: git_clean, repo: '../r2'}\n",
+        encoding="utf-8",
+    )
+    trace = Trace(
+        steps=[Step(0, "bash", {"command": "git add . && git commit -m x && deploy-all"})]
+    )
+    here, there = (a.verification for a in extract(trace, load_rules([file])).assumptions)
+    assert here is not None and "own_commit" in here.config
+    assert there is not None and "own_commit" not in there.config
 
 
 def test_staged_changes_are_not_asked_for_when_the_command_stages_them() -> None:

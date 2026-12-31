@@ -269,9 +269,12 @@ def extract(trace: Trace, rules: Sequence[Rule] | None = None) -> ExtractionResu
                             type=verifier_type,
                             config=_render_config(config, values, verifier_type=verifier_type),
                         )
-                        own_commit = None if elsewhere else committed_before(before)
-                        if verifier_type == "git_clean" and own_commit is not None:
-                            verification.config["own_commit"] = own_commit
+                        if verifier_type == "git_clean" and not elsewhere:
+                            # The commit is made in the checked folder, not in another repo.
+                            here = verification.config.get("repo", ".") == "."
+                            own_commit = committed_before(before) if here else None
+                            if own_commit is not None:
+                                verification.config["own_commit"] = own_commit
                 except MissingPlaceholder as exc:
                     result.warnings.append(
                         f"rule {rule.id} matched step {step.index} but the trace had no "

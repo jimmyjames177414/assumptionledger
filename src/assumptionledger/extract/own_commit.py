@@ -32,6 +32,9 @@ _COMMIT_LETTERS = re.compile(r"-(?P<flags>[anqsv]*)(?P<m>m(?P<message>.*))?", re
 #: What the shell or git would read as something other than one plain path.
 _NOT_A_PLAIN_PATH = re.compile(r"[*?\[\]{}$`~#\\]|^:")
 
+#: The usual way to write a long message. It only prints; any other ``$( )`` may write files.
+_QUOTED_MESSAGE = re.compile(r"\$\(cat <<'(?P<end>\w+)'\n(?:(?!(?P=end)\n).*\n)*(?P=end)\n[ \t]*\)")
+
 _FOLDER_ARGUMENTS = frozenset({"cwd", "dir", "directory", "workdir", "working_directory"})
 _CHANGES_FOLDER = re.compile(r"(?:^|[;&|(\n])\s*(?:cd|pushd|popd)\b")
 
@@ -132,8 +135,12 @@ def _is_understood(words: list[str]) -> bool:
         return True
     if words[0] != "git" or len(words) < 2:
         return False
+    if any(re.search(r"\$\(|`", _QUOTED_MESSAGE.sub("", w)) for w in words):
+        return False
     if words[1:3] in _NEW_BRANCH:
         return len(words) == 4
+    if words[1] in _HARMLESS and any(w.startswith("--ou") for w in words):
+        return False  # --output, which git also takes cut short, writes a file
     return words[1] in _HARMLESS or words[1] in {"add", "commit"}
 
 
