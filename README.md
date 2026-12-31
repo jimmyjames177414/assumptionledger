@@ -404,7 +404,7 @@ The best first contribution is **a rule**: a YAML block plus a test, no Python.
 
 ```bash
 uv venv && uv pip install -e ".[dev]"
-uv run pytest -m "not live"     # 301 tests, no network, no keys
+uv run pytest -m "not live"     # no network, no keys
 uv run ruff check . && uv run ruff format --check .
 uv run mypy --strict src/
 ```
