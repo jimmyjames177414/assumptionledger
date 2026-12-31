@@ -12,10 +12,18 @@ All notable changes to this project are documented here. The format follows
   that it commits itself, and no longer said to have nothing staged. What its commit does not
   take still blocks. Only a plain chain of `&&` is read this way.
 - `git push --dry-run` no longer claims that the tree must be clean, as the docs already said.
-- `explain` writes the checked folder as `.` and your home folder as `~`. Its payload is meant
-  for a model and carried their full paths.
+  A push that cannot be read for certain (a variable, `$( )`, `-o`) still claims it.
+- `explain` writes the checked folder as `.` and your home folder as `~`, also in a claim
+  that names a path from the trace. Its payload is meant for a model and carried their full
+  paths.
 - Two of the 33 kinds of assumption had the same words. The one for `curl` and `wget` now
   says "to a shell command".
+- On Windows the folder of a file is written with forward slashes, so the same trace gives
+  the same ledger there.
+
+A ledger from before these changes still works. It keeps its old claims until you run
+`extract` again: a command that commits and pushes stays blocked, and `diff` against a new
+ledger shows the claims above as removed, added or changed.
 
 ## [0.1.0] - 2026-09-02
 
