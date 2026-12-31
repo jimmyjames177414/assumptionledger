@@ -7,10 +7,19 @@ where the belief came from, and what is still unknown - not merely "denied".
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
+import pytest
+
 from assumptionledger.engine import CheckOptions, check
-from assumptionledger.explain import EXPLAIN_SCHEMA, NEXT_ACTIONS, explain, next_action
+from assumptionledger.explain import (
+    EXPLAIN_SCHEMA,
+    NEXT_ACTIONS,
+    _without_own_folders,
+    explain,
+    next_action,
+)
 from assumptionledger.extract.rules import extract, load_rules
 from assumptionledger.extract.traces import Step, Trace
 from assumptionledger.models import Assumption, Ledger, Origin, Severity, State, VerifierSpec
@@ -85,6 +94,56 @@ class TestContradictionsCarryTheWorldState:
         payload = explain(dirty_repo_report(git_repo))
         assert payload["still_true"]
         assert all("claim" in entry for entry in payload["still_true"])
+
+
+class TestThePayloadDoesNotCarryYourFolders:
+    def test_the_checked_folder_and_the_home_folder_are_shortened(
+        self, git_repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        home = git_repo.parent
+        for name in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(name, str(home))
+        steps = [
+            Step(0, "edit_file", {"path": "README.md"}),
+            Step(1, "edit_file", {"path": "gone.md"}),
+            Step(2, "edit_file", {"path": "~/repo-2/other.md"}),
+            Step(3, "bash", {"command": "git push origin website"}),
+            Step(4, "edit_file", {"path": str(home / "other" / "gone.txt")}),
+            Step(5, "edit_file", {"path": (git_repo / "README.md").as_posix()}),
+        ]
+        ledger = Ledger(assumptions=extract(Trace(steps=steps)).assumptions)
+        payload = explain(check(ledger, CheckOptions(cwd=git_repo)))
+        assert json.dumps(str(home)).strip('"') not in json.dumps(payload)
+        actually = [e["actually"] for e in payload["contradicted"]]
+        assert any(a.startswith("~") and "repo-2" in a for a in actually)
+        assert any(a.startswith(".") and "gone.md" in a for a in actually)
+        assumed = [e["you_assumed"] for e in payload["contradicted"]]
+        assert any(a.startswith("~") and "gone.txt" in a for a in assumed)
+
+    def test_a_home_folder_that_is_a_link_is_shortened_by_both_names(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        real, link = tmp_path / "real", tmp_path / "link"
+        real.mkdir()
+        try:
+            link.symlink_to(real, target_is_directory=True)
+        except OSError:
+            pytest.skip("this system does not let us make a link")
+        for name in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(name, str(link))
+        text = f"{link / 'x'} and {real / 'x'}"
+        short = str(Path("~") / "x")
+        assert _without_own_folders(text, tmp_path / "repo") == f"{short} and {short}"
+
+    def test_a_folder_that_only_starts_the_same_is_left_alone(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for name in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(name, str(tmp_path / "home"))
+        cwd = tmp_path.parent.parent / "jo"
+        others = f"{cwd}an/x, {cwd}-2 and {cwd}.old"
+        assert _without_own_folders(others, cwd) == others
+        assert _without_own_folders(f"{cwd} is clean", cwd) == ". is clean"
 
 
 class TestUnknownsAreSeparateFromFailures:

@@ -16,6 +16,9 @@ and the structured body is the point.
 
 from __future__ import annotations
 
+import os
+import re
+from pathlib import Path
 from typing import Any
 
 from .engine import CheckReport, Row
@@ -25,6 +28,27 @@ EXPLAIN_SCHEMA = "assumptionledger.explain/v0.1"
 
 #: The three things a planner can usefully be told to do next.
 NEXT_ACTIONS = ("proceed", "replan", "ask_human")
+
+
+def _without_own_folders(value: Any, cwd: Path) -> Any:
+    """``value`` with the checked folder written as ``.`` and the home folder as ``~``.
+
+    The payload goes to a model, and a full path carries the name of a person's home folder.
+    """
+    if isinstance(value, dict):
+        return {k: _without_own_folders(v, cwd) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_without_own_folders(v, cwd) for v in value]
+    if not isinstance(value, str):
+        return value
+    home = Path(os.path.expanduser("~"))
+    for folder, short in ((cwd, "."), (home, "~"), (home.resolve(), "~")):
+        if folder.is_absolute() and folder != Path(folder.anchor):
+            # A trace on Windows may have either kind of slash.
+            for written in (str(folder), folder.as_posix()):
+                # Not the start of a longer name: /home/jo is not in /home/joan.
+                value = re.sub(re.escape(written) + r"(?![\w-]|\.\w)", short, value)
+    return value
 
 
 def _evidence(row: Row) -> dict[str, Any]:
@@ -132,7 +156,7 @@ def explain(report: CheckReport) -> dict[str, Any]:
     ]
     verified = [r for r in report.rows if r.assumption.state is State.VERIFIED]
 
-    return {
+    payload = {
         "schema": EXPLAIN_SCHEMA,
         "generated_at": to_iso(utcnow()),
         "source": report.ledger.source,
@@ -144,3 +168,5 @@ def explain(report: CheckReport) -> dict[str, Any]:
         "still_true": [_confirmed(r) for r in verified],
         "counts": report.counts,
     }
+    shortened: dict[str, Any] = _without_own_folders(payload, report.options.cwd)
+    return shortened

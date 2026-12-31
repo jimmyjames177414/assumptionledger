@@ -12,6 +12,10 @@
 
 </div>
 
+https://github.com/user-attachments/assets/32db0ccc-5461-45df-bc42-daf60d67e7f6
+
+<p align="center"><sub>76 seconds: an agent publishes a wedding page and the guests still read the old time. The video looks under its two steps, finds the belief that was false, and hands it back to a real Claude. The wedding is made up, the outputs are real, the voices are computer-made.</sub></p>
+
 Nobody hand-wrote the seven claims below. `assumptionledger extract` read a four-step agent
 trace ending in `git push origin main`, wrote down the beliefs the agent must have been
 holding for those steps to make sense, and `check` then went and found one of them false.
@@ -362,6 +366,13 @@ not be checked), `2` the command could not run. That is the CI contract.
 - Time of check to time of use is unsolved here and is a
   [named, measured problem](https://arxiv.org/abs/2508.17155). A verdict describes the moment
   the verifier ran.
+- **Every step is checked against now, not against what the steps before it will do.** A plan
+  that commits in step 1 and pushes in step 2 is blocked if you check both at once, so check
+  each step just before it runs. One command that does both is understood:
+  `git add a.txt && git commit -m x && git push` is blocked only for changes that its own
+  commit does not take. That needs `&&` all the way, because after a `;` the push runs even if
+  the commit failed. Anything less plain (a wildcard, a `cd`, a build in between) is checked
+  against the tree as it is now.
 - **No runtime interception.** You invoke it; it does not invoke itself. There is no proxy and
   no hook installer.
 - **No benchmark.** There is no measurement in this README of how many real failures the 30
@@ -397,7 +408,7 @@ The best first contribution is **a rule**: a YAML block plus a test, no Python.
 
 ```bash
 uv venv && uv pip install -e ".[dev]"
-uv run pytest -m "not live"     # 301 tests, no network, no keys
+uv run pytest -m "not live"     # no network, no keys
 uv run ruff check . && uv run ruff format --check .
 uv run mypy --strict src/
 ```

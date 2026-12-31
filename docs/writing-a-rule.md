@@ -19,8 +19,11 @@ assumptionledger verifiers        # what you can attach
   match:
     tools: [bash, shell, sh, run_command]
     argument: [command, cmd, script]
-    pattern: '\bgit\s+push\b'
-    not_pattern: '--dry-run'
+    # A dry run sends nothing. Asked of each push by itself, so that a dry run in front of a
+    # real push in the same command does not hide the real one. Only a push made of plain
+    # words and options known to take no value counts: in anything else (quotes with spaces,
+    # `$`, `-o`, `--no-dry-run`) the "-n" may not be an option of the push.
+    pattern: '\bgit\s+push\b(?!(?=[^\n;&|#]*[ \t](?:--dry-run|-n)(?=[\s;&|]|$))(?:[ \t]+(?:(["'']?)(?!-)[\w./:@+=,~-]+\1|-[46dfnquv]+|--(?:all|atomic|branches|delete|dry-run|follow-tags|force|force-if-includes|force-with-lease|mirror|no-verify|porcelain|progress|prune|quiet|set-upstream|tags|verbose)|--[a-z-]+=[\w./:@+,-]*|\d?>>?[ \t]*(?:&\d|[\w./][\w./-]*))(?=[\s;&|]|$))*[ \t]*(?:[\n;|#]|&(?!>)|$))'
   emit:
     - claim: "the working tree is clean before pushing"
       severity: critical
@@ -37,7 +40,7 @@ assumptionledger verifiers        # what you can attach
 | `pattern` | yes | Python regex, searched with `finditer`. Named groups become template values. |
 | `tools` | no | Tool names, lowercased. Omit to match any tool. A namespaced name (`mcp.fs.edit_file`) matches the bare name. |
 | `argument` | no | Which argument(s) to search, in preference order. Omit to search every string argument. |
-| `not_pattern` | no | If this matches the same text, the rule stays quiet. |
+| `not_pattern` | no | If this matches anywhere in the same text, the rule stays quiet, for every command in it. That is why the push rule above has its exception inside `pattern`. |
 
 ### `emit`
 
@@ -103,6 +106,11 @@ def test_push_claims_a_clean_tree(self) -> None:
 
 def test_a_dry_run_does_not_fire(self) -> None:
     assert fire_rule("git-push-requires-clean-tree", "bash", command="git push --dry-run") == []
+
+
+def test_a_dry_run_does_not_hide_a_real_push(self) -> None:
+    command = "git push --dry-run && git push"
+    assert fire_rule("git-push-requires-clean-tree", "bash", command=command)
 ```
 
 `fire()` runs every rule; `fire_rule()` runs only yours, so an unrelated rule cannot make

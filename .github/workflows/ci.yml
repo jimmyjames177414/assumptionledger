@@ -17,6 +17,10 @@ jobs:
   test:
     name: ${{ matrix.os }} / py${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
+    env:
+      # Without it `uv run` goes back to the version in .python-version, with a new
+      # environment that has no pytest.
+      UV_PYTHON: ${{ matrix.python-version }}
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +45,7 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
 
       - name: Install
-        run: uv sync --extra dev --python ${{ matrix.python-version }}
+        run: uv sync --extra dev
 
       # No secrets are configured for this workflow, on purpose. The suite must pass with
       # no API key and no network access; anything that needs either is marked `live` and

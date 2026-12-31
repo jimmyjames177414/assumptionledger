@@ -12,7 +12,11 @@
   match:
     tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
     argument: [command, cmd, script]
-    pattern: '\bgit\s+push\b'
+    # A dry run sends nothing. Asked of each push by itself, so that a dry run in front of a
+    # real push in the same command does not hide the real one. Only a push made of plain
+    # words and options known to take no value counts: in anything else (quotes with spaces,
+    # `$`, `-o`, `--no-dry-run`) the "-n" may not be an option of the push.
+    pattern: '\bgit\s+push\b(?!(?=[^\n;&|#]*[ \t](?:--dry-run|-n)(?=[\s;&|]|$))(?:[ \t]+(?:(["'']?)(?!-)[\w./:@+=,~-]+\1|-[46dfnquv]+|--(?:all|atomic|branches|delete|dry-run|follow-tags|force|force-if-includes|force-with-lease|mirror|no-verify|porcelain|progress|prune|quiet|set-upstream|tags|verbose)|--[a-z-]+=[\w./:@+,-]*|\d?>>?[ \t]*(?:&\d|[\w./][\w./-]*))(?=[\s;&|]|$))*[ \t]*(?:[\n;|#]|&(?!>)|$))'
   emit:
     - claim: "the working tree is clean before pushing"
       severity: critical
@@ -88,7 +92,9 @@
     tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
     argument: [command, cmd, script]
     pattern: '\bgit\s+commit\b'
-    not_pattern: '--allow-empty'
+    # In a command that also stages (`git add ... &&` in front of its first commit, or `-a`),
+    # nothing is staged yet when this is checked, and an empty commit stops it by itself.
+    not_pattern: '--allow-empty|\A(?:(?!\bgit\s+commit\b)[\s\S])*?(?:^|[;&|(\n])[ \t]*git\s+add\b(?![^;&|\n]*\s(?:-n|--dry-run)\b)(?:[^;&|\n]|\\\n|&&(?:[ \t]*\n)?)*&&\s*(?:\\\n\s*)?git\s+commit\b|\bgit\s+commit\s+(?:-\S+\s+)*(?:-[a-zA-Z]*a[a-zA-Z]*|--all)(?=\s|$)'
   emit:
     - claim: "there are staged changes to commit"
       severity: warn

@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import re
 import shlex
+from pathlib import Path
 
 import pytest
+import yaml
 
 from assumptionledger.extract.rules import (
     Emission,
@@ -61,6 +63,11 @@ class TestRuleFilesAreWellFormed:
         assert len(ids) == len(set(ids))
         assert all(r.id == r.id.lower().replace("_", "-") for r in RULES)
 
+    def test_every_kind_of_assumption_has_its_own_words(self) -> None:
+        """`rules --count` gives a number of kinds, so no two of them may read the same."""
+        claims = [emission.claim for rule in RULES for emission in rule.emit]
+        assert sorted(set(claims)) == sorted(claims)
+
     def test_unverifiable_claims_are_tagged_as_such(self) -> None:
         """A rule with no verifier must say so, so the ledger is honest by construction."""
         for rule in RULES:
@@ -94,6 +101,60 @@ class TestRuleFilesAreWellFormed:
 
 
 class TestGitRules:
+    def test_the_rule_in_the_docs_is_the_rule_that_ships(self) -> None:
+        docs = Path(__file__).parents[1] / "docs" / "writing-a-rule.md"
+        block = docs.read_text(encoding="utf-8").split("```yaml\n", 1)[1].split("```", 1)[0]
+        (shown,) = yaml.safe_load(block)
+        shipped = BY_ID[shown["id"]]
+        assert shown["match"]["pattern"] == shipped.pattern.pattern
+        assert "not_pattern" not in shown["match"] and shipped.not_pattern is None
+        assert set(shown["match"]["tools"]) <= set(shipped.tools)
+        assert [(e["claim"], e["verification"]) for e in shown["emit"]] == [
+            (e.claim, e.verification) for e in shipped.emit
+        ]
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "git push --dry-run",
+            "git push origin website -n",
+            "git push --dry-run; ls",
+            "git push -n -u --force-with-lease origin HEAD:main",
+            "git push --dry-run origin 'website' 2>&1 | tail -5",
+            "git push -n >/dev/null && ls",
+            "git push --push-option=x --dry-run  # only a try",
+        ],
+    )
+    def test_a_dry_run_does_not_claim_a_clean_tree(self, command: str) -> None:
+        assert fire_rule("git-push-requires-clean-tree", "bash", command=command) == []
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "git push --dry-run && git push",
+            "git push && git push --dry-run",
+            "git push origin website && npm publish --dry-run",
+            "git push origin website # not a --dry-run",
+            "git push --no-verify origin fix--dry-run",
+            # The words stand behind the push, but are not an option of it.
+            'git push origin "$(echo -n website)"',
+            "git push origin $(echo -n website)",
+            "git push origin `echo -n website`",
+            "git push origin HEAD:refs/heads/backup-$(git log -n 1 --format=%h)",
+            "git push -o 'note -n here' origin website",
+            "git push -o -n origin website",
+            "git push --repo --dry-run website",
+            'bash -c "git push origin" -n',
+            # Something behind it takes the dry run back, or may.
+            "git push --dry-run --no-dry-run origin website",
+            "git push -n origin website --no-dry",
+            "git push -n origin $MORE",
+            "git push -n &>log --no-dry-run origin website",
+        ],
+    )
+    def test_a_dry_run_does_not_hide_a_real_push(self, command: str) -> None:
+        assert fire_rule("git-push-requires-clean-tree", "bash", command=command)
+
     def test_push_claims_a_clean_tree(self) -> None:
         assert "the working tree is clean before pushing" in fire(
             "bash", command="git push origin main"
@@ -368,8 +429,9 @@ class TestHttpRules:
         )
 
     def test_curl_in_a_shell_claims_the_same_thing(self) -> None:
-        assert "the endpoint https://api.example.invalid/health responds with 200" in fire(
-            "bash", command="curl -s https://api.example.invalid/health"
+        assert (
+            "the endpoint https://api.example.invalid/health responds with 200 to a shell command"
+            in fire("bash", command="curl -s https://api.example.invalid/health")
         )
 
 

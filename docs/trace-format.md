@@ -31,7 +31,8 @@ name plus its arguments.
 | `trace_version` | no | Currently unused; include it anyway. |
 
 You do not need the whole run. A trace of the *next* step is exactly as useful as a trace
-of the last hundred, and is the intended use before an action.
+of the last hundred, and is the intended use before an action: every step is checked against
+now, not against what the steps before it will do.
 
 ## OpenAI messages
 
