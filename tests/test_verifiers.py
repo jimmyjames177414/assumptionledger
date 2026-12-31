@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shlex
 import sys
 from pathlib import Path
 
@@ -19,6 +20,9 @@ from assumptionledger.verifiers import REGISTRY, VerifierContext, VerifierResult
 from assumptionledger.verifiers.jsonpath import parse_path
 
 from .conftest import git
+
+# Quoted, because a command is split like a shell line and a Windows path has backslashes.
+PYTHON = shlex.quote(sys.executable)
 
 
 def run(name: str, config: dict[str, object], **ctx: object) -> VerifierResult:
@@ -156,7 +160,7 @@ class TestCommandVerifier:
     def test_exit_code_zero_verifies(self, tmp_path: Path) -> None:
         result = run(
             "command",
-            {"command": f'{sys.executable} -c "pass"'},
+            {"command": f'{PYTHON} -c "pass"'},
             cwd=tmp_path,
             allow_commands=True,
         )
@@ -165,7 +169,7 @@ class TestCommandVerifier:
     def test_a_non_zero_exit_contradicts(self, tmp_path: Path) -> None:
         result = run(
             "command",
-            {"command": f'{sys.executable} -c "raise SystemExit(3)"'},
+            {"command": f'{PYTHON} -c "raise SystemExit(3)"'},
             cwd=tmp_path,
             allow_commands=True,
         )
@@ -176,7 +180,7 @@ class TestCommandVerifier:
         result = run(
             "command",
             {
-                "command": f'{sys.executable} -c "raise SystemExit(1)"',
+                "command": f'{PYTHON} -c "raise SystemExit(1)"',
                 "expect": {"exit_code": 1},
             },
             cwd=tmp_path,
@@ -188,7 +192,7 @@ class TestCommandVerifier:
         result = run(
             "command",
             {
-                "command": f"{sys.executable} -c \"print('hello world')\"",
+                "command": f"{PYTHON} -c \"print('hello world')\"",
                 "expect": {"stdout_contains": "hello"},
             },
             cwd=tmp_path,
@@ -200,7 +204,7 @@ class TestCommandVerifier:
         result = run(
             "command",
             {
-                "command": f"{sys.executable} -c \"print('hello')\"",
+                "command": f"{PYTHON} -c \"print('hello')\"",
                 "expect": {"stdout": "goodbye"},
             },
             cwd=tmp_path,

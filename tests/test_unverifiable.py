@@ -13,6 +13,7 @@ verifier that raises - rather than asserting on a mock.
 
 from __future__ import annotations
 
+import shlex
 import sys
 from pathlib import Path
 
@@ -31,6 +32,9 @@ from assumptionledger.models import (
 from assumptionledger.verifiers import REGISTRY, VerifierContext, VerifierResult, register
 
 from .conftest import git
+
+# Quoted, because a command is split like a shell line and a Windows path has backslashes.
+PYTHON = shlex.quote(sys.executable)
 
 
 def make(verifier: VerifierSpec | None, severity: Severity = Severity.CRITICAL) -> Assumption:
@@ -72,7 +76,7 @@ class TestCannotRunIsNeverAPass:
 
     def test_command_that_times_out(self) -> None:
         script = "import time; time.sleep(30)"
-        spec = VerifierSpec("command", {"command": f'{sys.executable} -c "{script}"'})
+        spec = VerifierSpec("command", {"command": f'{PYTHON} -c "{script}"'})
         verdict, state = run(make(spec), allow_commands=True, timeout=0.5)
         assert verdict is Verdict.UNVERIFIABLE
         assert state is State.UNVERIFIABLE

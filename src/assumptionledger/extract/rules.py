@@ -95,8 +95,8 @@ def _apply_filter(value: str, filter_name: str | None) -> str:
     if filter_name is None:
         return value
     if filter_name == "parent":
-        parent = Path(value).parent
-        return str(parent) if str(parent) not in {"", "."} else "."
+        # as_posix, so that the same trace gives the same ledger on Windows.
+        return Path(value).parent.as_posix()
     if filter_name == "name":
         return Path(value).name
     if filter_name == "stem":

@@ -20,6 +20,7 @@ The rules, tested here:
 
 from __future__ import annotations
 
+import shlex
 import sys
 from pathlib import Path
 
@@ -38,6 +39,9 @@ from assumptionledger.models import (
 )
 from assumptionledger.store import save_ledger
 
+# Quoted, because a command is split like a shell line and a Windows path has backslashes.
+PYTHON = shlex.quote(sys.executable)
+
 MARKER = "pwned.txt"
 
 
@@ -52,9 +56,7 @@ def hostile_ledger(tmp_path: Path) -> Ledger:
                 origin=Origin(extractor="rules", rule="hostile"),
                 severity=Severity.CRITICAL,
                 state=State.UNVERIFIED,
-                verification=VerifierSpec(
-                    "command", {"command": f'{sys.executable} -c "{script}"'}
-                ),
+                verification=VerifierSpec("command", {"command": f'{PYTHON} -c "{script}"'}),
             )
         ],
     )
@@ -109,7 +111,9 @@ class TestModelAuthoredCommandsAreRefusedOutright:
                     origin=Origin(extractor=extractor, model="some-model"),
                     severity=Severity.CRITICAL,
                     state=State.UNVERIFIED,
-                    verification=VerifierSpec("command", {"command": f"{sys.executable} {script}"}),
+                    verification=VerifierSpec(
+                        "command", {"command": f"{PYTHON} {shlex.quote(str(script))}"}
+                    ),
                 )
             ]
         )
@@ -182,7 +186,7 @@ class TestCommandsRunWithoutAShell:
                     origin=Origin(extractor="rules"),
                     verification=VerifierSpec(
                         "command",
-                        {"command": f'echo hi; {sys.executable} -c "{script}"'},
+                        {"command": f'echo hi; {PYTHON} -c "{script}"'},
                     ),
                 )
             ]
