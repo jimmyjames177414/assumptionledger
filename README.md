@@ -12,6 +12,10 @@
 
 </div>
 
+https://github.com/user-attachments/assets/32db0ccc-5461-45df-bc42-daf60d67e7f6
+
+<p align="center"><sub>76 seconds: an agent publishes a wedding page and the guests still read the old time. The video looks under its two steps, finds the belief that was false, and hands it back to a real Claude. The wedding is made up, the outputs are real, the voices are computer-made.</sub></p>
+
 Nobody hand-wrote the seven claims below. `assumptionledger extract` read a four-step agent
 trace ending in `git push origin main`, wrote down the beliefs the agent must have been
 holding for those steps to make sense, and `check` then went and found one of them false.
