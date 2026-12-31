@@ -88,7 +88,9 @@
     tools: [bash, shell, sh, zsh, exec, terminal, run_command, run_shell_command, execute_command]
     argument: [command, cmd, script]
     pattern: '\bgit\s+commit\b'
-    not_pattern: '--allow-empty'
+    # In a command that also stages (`git add` first, or `-a`), nothing is staged yet when
+    # this is checked, and an empty commit stops the command by itself.
+    not_pattern: '--allow-empty|\bgit\s+add\b[\s\S]*\bgit\s+commit\b|\bgit\s+commit\s+(?:-\S+\s+)*(?:-[a-zA-Z]*a[a-zA-Z]*|--all)(?=\s|$)'
   emit:
     - claim: "there are staged changes to commit"
       severity: warn

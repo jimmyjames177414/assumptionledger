@@ -362,6 +362,13 @@ not be checked), `2` the command could not run. That is the CI contract.
 - Time of check to time of use is unsolved here and is a
   [named, measured problem](https://arxiv.org/abs/2508.17155). A verdict describes the moment
   the verifier ran.
+- **Every step is checked against now, not against what the steps before it will do.** A plan
+  that commits in step 1 and pushes in step 2 is blocked if you check both at once, so check
+  each step just before it runs. One command that does both is understood:
+  `git add a.txt && git commit -m x && git push` is blocked only for changes that its own
+  commit does not take. That needs `&&` all the way, because after a `;` the push runs even if
+  the commit failed. Anything less plain (a wildcard, a `cd`, a build in between) is checked
+  against the tree as it is now.
 - **No runtime interception.** You invoke it; it does not invoke itself. There is no proxy and
   no hook installer.
 - **No benchmark.** There is no measurement in this README of how many real failures the 30

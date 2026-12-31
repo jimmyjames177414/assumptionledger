@@ -39,6 +39,7 @@ import yaml
 
 from ..models import Assumption, Origin, Severity, State, VerifierSpec
 from ..verifiers import REGISTRY
+from .own_commit import committed_before, moves_elsewhere
 from .traces import Step, Trace
 
 _PLACEHOLDER = re.compile(r"\{(?P<name>[a-zA-Z_][a-zA-Z0-9_]*)(?:\|(?P<filter>[a-z_]+))?\}")
@@ -229,11 +230,11 @@ class ExtractionResult:
     matched_rules: set[str] = field(default_factory=set)
 
 
-def apply_rule(rule: Rule, step: Step) -> list[tuple[Emission, dict[str, str]]]:
-    """Return (emission, template values) for each way ``rule`` fires on ``step``."""
+def apply_rule(rule: Rule, step: Step) -> list[tuple[Emission, dict[str, str], str]]:
+    """Return (emission, template values, text before the match) for each way ``rule`` fires."""
     if not rule.matches_tool(step.tool):
         return []
-    fired: list[tuple[Emission, dict[str, str]]] = []
+    fired: list[tuple[Emission, dict[str, str], str]] = []
     for _name, text in rule.haystacks(step):
         if rule.not_pattern is not None and rule.not_pattern.search(text):
             continue
@@ -242,7 +243,7 @@ def apply_rule(rule: Rule, step: Step) -> list[tuple[Emission, dict[str, str]]]:
             values.update({"tool": step.tool, "step": str(step.index)})
             values.update({k: v for k, v in match.groupdict().items() if v is not None})
             for emission in rule.emit:
-                fired.append((emission, values))
+                fired.append((emission, values, text[: match.start()]))
     return fired
 
 
@@ -252,9 +253,12 @@ def extract(trace: Trace, rules: Sequence[Rule] | None = None) -> ExtractionResu
     result = ExtractionResult()
     index: dict[str, Assumption] = {}
 
+    elsewhere = False
+
     for step in trace.steps:
+        elsewhere = elsewhere or moves_elsewhere(step.string_arguments())
         for rule in active:
-            for emission, values in apply_rule(rule, step):
+            for emission, values, before in apply_rule(rule, step):
                 try:
                     claim = render(emission.claim, values)
                     verification = None
@@ -265,6 +269,9 @@ def extract(trace: Trace, rules: Sequence[Rule] | None = None) -> ExtractionResu
                             type=verifier_type,
                             config=_render_config(config, values, verifier_type=verifier_type),
                         )
+                        own_commit = None if elsewhere else committed_before(before)
+                        if verifier_type == "git_clean" and own_commit is not None:
+                            verification.config["own_commit"] = own_commit
                 except MissingPlaceholder as exc:
                     result.warnings.append(
                         f"rule {rule.id} matched step {step.index} but the trace had no "
@@ -285,4 +292,10 @@ def extract(trace: Trace, rules: Sequence[Rule] | None = None) -> ExtractionResu
                 if assumption.id not in index:
                     index[assumption.id] = assumption
                     result.assumptions.append(assumption)
+                    continue
+                known = index[assumption.id].verification
+                if known and verification and known.config != verification.config:
+                    # Two pushes state this belief once. Only what the commits of both take
+                    # is excused, and that is nothing we can work out.
+                    known.config.pop("own_commit", None)
     return result

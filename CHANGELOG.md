@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `git add index.html && git commit -m time && git push` is no longer blocked for the change
+  that it commits itself, and no longer said to have nothing staged. What its commit does not
+  take still blocks. Only a plain chain of `&&` is read this way.
+
 ## [0.1.0] - 2026-09-02
 
 First release. The headline is **extraction**: getting an agent's implicit assumptions out
@@ -67,4 +75,5 @@ Written out at length in the README's "Honest limitations". The two that matter 
 - An agent that authors its own weak preconditions defeats this. Progent's SMT-checked
   monotonic confinement is the bar and 0.1 does not clear it.
 
+[Unreleased]: https://github.com/jimmyjames177414/assumptionledger/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/jimmyjames177414/assumptionledger/releases/tag/v0.1.0
