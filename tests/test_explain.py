@@ -108,6 +108,8 @@ class TestThePayloadDoesNotCarryYourFolders:
             Step(1, "edit_file", {"path": "gone.md"}),
             Step(2, "edit_file", {"path": "~/repo-2/other.md"}),
             Step(3, "bash", {"command": "git push origin website"}),
+            Step(4, "edit_file", {"path": str(home / "other" / "gone.txt")}),
+            Step(5, "edit_file", {"path": (git_repo / "README.md").as_posix()}),
         ]
         ledger = Ledger(assumptions=extract(Trace(steps=steps)).assumptions)
         payload = explain(check(ledger, CheckOptions(cwd=git_repo)))
@@ -115,6 +117,23 @@ class TestThePayloadDoesNotCarryYourFolders:
         actually = [e["actually"] for e in payload["contradicted"]]
         assert any(a.startswith("~") and "repo-2" in a for a in actually)
         assert any(a.startswith(".") and "gone.md" in a for a in actually)
+        assumed = [e["you_assumed"] for e in payload["contradicted"]]
+        assert any(a.startswith("~") and "gone.txt" in a for a in assumed)
+
+    def test_a_home_folder_that_is_a_link_is_shortened_by_both_names(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        real, link = tmp_path / "real", tmp_path / "link"
+        real.mkdir()
+        try:
+            link.symlink_to(real, target_is_directory=True)
+        except OSError:
+            pytest.skip("this system does not let us make a link")
+        for name in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(name, str(link))
+        text = f"{link / 'x'} and {real / 'x'}"
+        short = str(Path("~") / "x")
+        assert _without_own_folders(text, tmp_path / "repo") == f"{short} and {short}"
 
     def test_a_folder_that_only_starts_the_same_is_left_alone(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

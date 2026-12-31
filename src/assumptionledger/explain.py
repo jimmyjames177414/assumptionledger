@@ -41,14 +41,17 @@ def _without_own_folders(value: Any, cwd: Path) -> Any:
         return [_without_own_folders(v, cwd) for v in value]
     if not isinstance(value, str):
         return value
-    for folder, short in ((cwd, "."), (Path(os.path.expanduser("~")), "~")):
+    home = Path(os.path.expanduser("~"))
+    for folder, short in ((cwd, "."), (home, "~"), (home.resolve(), "~")):
         if folder.is_absolute() and folder != Path(folder.anchor):
-            # Not the start of a longer name: /home/jo is not in /home/joan.
-            value = re.sub(re.escape(str(folder)) + r"(?![\w-]|\.\w)", short, value)
+            # A trace on Windows may have either kind of slash.
+            for written in (str(folder), folder.as_posix()):
+                # Not the start of a longer name: /home/jo is not in /home/joan.
+                value = re.sub(re.escape(written) + r"(?![\w-]|\.\w)", short, value)
     return value
 
 
-def _evidence(row: Row, cwd: Path) -> dict[str, Any]:
+def _evidence(row: Row) -> dict[str, Any]:
     observed = row.assumption.observed
     if observed is None:
         return {"verifier": None, "checked": False, "detail": {}}
@@ -56,7 +59,7 @@ def _evidence(row: Row, cwd: Path) -> dict[str, Any]:
         "verifier": observed.verifier,
         "checked": True,
         "observed_at": to_iso(observed.at),
-        "detail": _without_own_folders(observed.detail, cwd),
+        "detail": observed.detail,
     }
 
 
@@ -70,15 +73,14 @@ def _origin(row: Row) -> dict[str, Any]:
     }
 
 
-def _contradiction(row: Row, cwd: Path) -> dict[str, Any]:
+def _contradiction(row: Row) -> dict[str, Any]:
     actual = row.assumption.observed.actual if row.assumption.observed else row.reason
-    actual = _without_own_folders(actual, cwd)
     return {
         "id": row.assumption.id,
         "severity": row.assumption.severity.value,
         "you_assumed": row.assumption.claim,
         "actually": actual,
-        "evidence": _evidence(row, cwd),
+        "evidence": _evidence(row),
         "origin": _origin(row),
         "replan_hint": (
             f'Do not treat "{row.assumption.claim}" as true. What is actually the case: '
@@ -87,9 +89,8 @@ def _contradiction(row: Row, cwd: Path) -> dict[str, Any]:
     }
 
 
-def _unknown(row: Row, cwd: Path) -> dict[str, Any]:
+def _unknown(row: Row) -> dict[str, Any]:
     reason = row.reason or (row.assumption.observed.actual if row.assumption.observed else "")
-    reason = _without_own_folders(reason, cwd)
     return {
         "id": row.assumption.id,
         "severity": row.assumption.severity.value,
@@ -104,12 +105,12 @@ def _unknown(row: Row, cwd: Path) -> dict[str, Any]:
     }
 
 
-def _confirmed(row: Row, cwd: Path) -> dict[str, Any]:
+def _confirmed(row: Row) -> dict[str, Any]:
     return {
         "id": row.assumption.id,
         "severity": row.assumption.severity.value,
         "claim": row.assumption.claim,
-        "evidence": _evidence(row, cwd),
+        "evidence": _evidence(row),
     }
 
 
@@ -147,7 +148,6 @@ def summarise(report: CheckReport) -> str:
 
 def explain(report: CheckReport) -> dict[str, Any]:
     """Build the replan payload for a completed check run."""
-    cwd = report.options.cwd
     contradicted = [r for r in report.rows if r.assumption.state is State.CONTRADICTED]
     unknown = [
         r
@@ -156,15 +156,17 @@ def explain(report: CheckReport) -> dict[str, Any]:
     ]
     verified = [r for r in report.rows if r.assumption.state is State.VERIFIED]
 
-    return {
+    payload = {
         "schema": EXPLAIN_SCHEMA,
         "generated_at": to_iso(utcnow()),
         "source": report.ledger.source,
         "verdict": "blocked" if report.blocked else "clear",
         "next_action": next_action(report),
         "summary": summarise(report),
-        "contradicted": [_contradiction(r, cwd) for r in contradicted],
-        "unverifiable": [_unknown(r, cwd) for r in unknown],
-        "still_true": [_confirmed(r, cwd) for r in verified],
+        "contradicted": [_contradiction(r) for r in contradicted],
+        "unverifiable": [_unknown(r) for r in unknown],
+        "still_true": [_confirmed(r) for r in verified],
         "counts": report.counts,
     }
+    shortened: dict[str, Any] = _without_own_folders(payload, report.options.cwd)
+    return shortened
