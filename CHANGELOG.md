@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
   that it commits itself, and no longer said to have nothing staged. What its commit does not
   take still blocks. Only a plain chain of `&&` is read this way.
 - `git push --dry-run` no longer claims that the tree must be clean, as the docs already said.
+- `explain` writes the checked folder as `.` and your home folder as `~`. Its payload is meant
+  for a model and carried their full paths.
 
 ## [0.1.0] - 2026-09-02
 
